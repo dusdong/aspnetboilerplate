@@ -41,8 +41,27 @@
   </ItemGroup>
 
   <Import Project="..\..\nupkg\r2-candidate.props" Condition="'$(DuCoreCandidatePack)' == 'true'" />
-  <PropertyGroup Condition="'$(DuR4Pack)' == 'true'">
+  <PropertyGroup Condition="'$(DuR5AppViewPack)' == 'true'">
+    <DuR4Readme>$(MSBuildProjectDirectory)/../../nupkg/README.r5-app-view-candidate.md</DuR4Readme>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(DuR4Pack)' == 'true' Or '$(DuR5AppViewPack)' == 'true'">
     <DuR4CorePackage>true</DuR4CorePackage>
   </PropertyGroup>
-  <Import Project="../../nupkg/r4-candidate.props" Condition="'$(DuR4Pack)' == 'true'" />
+  <Import Project="../../nupkg/r4-candidate.props" Condition="'$(DuR4Pack)' == 'true' Or '$(DuR5AppViewPack)' == 'true'" />
+  <PropertyGroup Condition="'$(DuR5AppViewPack)' == 'true'">
+    <!-- 保留前面已确定的 10.5.1 依赖下限，只覆盖本包版本。 -->
+    <PackageVersion>$(DuR5AppViewPackageVersion)</PackageVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DuR5AppViewPack)' == 'true'">
+    <EmbeddedFiles Include="AspNetCore/Configuration/AbpAppViewOptions.cs;
+                            AspNetCore/Mvc/Controllers/AbpAppViewController.cs;
+                            AspNetCore/Mvc/Controllers/AbpAppViewPathHelper.cs" />
+  </ItemGroup>
+  <Target Name="ValidateDuR5AppViewPack" BeforeTargets="CollectPackageReferences;GenerateNuspec"
+          Condition="'$(DuR5AppViewPack)' == 'true'">
+    <Error Condition="'$(DuCoreCandidatePack)' == 'true' Or '$(DuR4Pack)' == 'true'"
+           Text="应用视图候选必须单独启用 DuR5AppViewPack。" />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuR5AppViewPackageVersion)', '^[^+]+-[^+]+'))"
+           Text="应用视图候选需要通过 DuR5AppViewPackageVersion 指定预发行版本。" />
+  </Target>
 </Project>
