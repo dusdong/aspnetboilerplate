@@ -44,13 +44,17 @@
   <PropertyGroup Condition="'$(DuR5AppViewPack)' == 'true'">
     <DuR4Readme>$(MSBuildProjectDirectory)/../../nupkg/README.r5-app-view-candidate.md</DuR4Readme>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(DuR4Pack)' == 'true' Or '$(DuR5AppViewPack)' == 'true'">
+  <PropertyGroup Condition="'$(DuR4Pack)' == 'true' Or '$(DuR5AppViewPack)' == 'true' Or '$(DuR5AppViewReleasePack)' == 'true'">
     <DuR4CorePackage>true</DuR4CorePackage>
   </PropertyGroup>
-  <Import Project="../../nupkg/r4-candidate.props" Condition="'$(DuR4Pack)' == 'true' Or '$(DuR5AppViewPack)' == 'true'" />
+  <Import Project="../../nupkg/r4-candidate.props" Condition="'$(DuR4Pack)' == 'true' Or '$(DuR5AppViewPack)' == 'true' Or '$(DuR5AppViewReleasePack)' == 'true'" />
   <PropertyGroup Condition="'$(DuR5AppViewPack)' == 'true'">
     <!-- 保留前面已确定的 10.5.1 依赖下限，只覆盖本包版本。 -->
     <PackageVersion>$(DuR5AppViewPackageVersion)</PackageVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(DuR5AppViewReleasePack)' == 'true'">
+    <!-- 保留前面已确定的 10.5.1 依赖下限，只覆盖本包版本。 -->
+    <PackageVersion>$(DuR5AppViewReleaseVersion)</PackageVersion>
   </PropertyGroup>
   <ItemGroup Condition="'$(DuR5AppViewPack)' == 'true'">
     <EmbeddedFiles Include="AspNetCore/Configuration/AbpAppViewOptions.cs;
@@ -63,5 +67,32 @@
            Text="应用视图候选必须单独启用 DuR5AppViewPack。" />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuR5AppViewPackageVersion)', '^[^+]+-[^+]+'))"
            Text="应用视图候选需要通过 DuR5AppViewPackageVersion 指定预发行版本。" />
+  </Target>
+  <Target Name="ValidateDuR5AppViewReleasePack" BeforeTargets="ValidateDuR5AppViewPack;CollectPackageReferences;GenerateNuspec"
+          Condition="'$(DuR5AppViewReleasePack)' == 'true'">
+    <Error Condition="'$(DuCoreCandidatePack)' == 'true' Or '$(DuR3CandidatePack)' == 'true' Or
+                      '$(DuR3ModuleZeroCandidatePack)' == 'true' Or '$(DuR4Pack)' == 'true' Or
+                      '$(DuR5AutoMapperPack)' == 'true' Or '$(DuR5AppViewPack)' == 'true'"
+           Text="应用视图正式包必须单独启用 DuR5AppViewReleasePack。" />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuR5AppViewReleaseVersion)', '\A(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)\z'))"
+           Text="应用视图正式包需要通过 DuR5AppViewReleaseVersion 指定稳定版本（主版本.次版本.修订号）。" />
+    <Error Condition="'$(PackageVersion)' != '$(DuR5AppViewReleaseVersion)' Or
+                      '$(_DuR4FrameworkDependencyVersion)' != '10.5.1'"
+           Text="应用视图正式包请通过 DuR5AppViewReleaseVersion 设置包版本，以保留 10.5.1 依赖下限。" />
+  </Target>
+  <Target Name="PrepareDuR5AppViewReleaseReadme" BeforeTargets="_GetPackageFiles"
+          DependsOnTargets="ValidateDuR5AppViewReleasePack"
+          Condition="'$(DuR5AppViewReleasePack)' == 'true'">
+    <PropertyGroup>
+      <_DuR5AppViewReleaseReadme>$(IntermediateOutputPath)README.r5-app-view-release.md</_DuR5AppViewReleaseReadme>
+      <_DuR5AppViewReleaseReadmeTemplate>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../nupkg/README.r5-app-view-release.md'))</_DuR5AppViewReleaseReadmeTemplate>
+      <_DuR5AppViewReleaseReadmeText>$(_DuR5AppViewReleaseReadmeTemplate.Replace('@VERSION@', '$(PackageVersion)'))</_DuR5AppViewReleaseReadmeText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_DuR5AppViewReleaseReadme)" Lines="$([MSBuild]::Escape($(_DuR5AppViewReleaseReadmeText.TrimEnd())))"
+                      Encoding="UTF-8" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <None Include="$(_DuR5AppViewReleaseReadme)" Pack="true" PackagePath="README.md" Visible="false" />
+      <FileWrites Include="$(_DuR5AppViewReleaseReadme)" />
+    </ItemGroup>
   </Target>
 </Project>
