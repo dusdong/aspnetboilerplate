@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Abp.AspNetCore.Mvc.Providers;
 using Abp.AspNetCore.Webhook;
 using Abp.Auditing;
+using Abp.Webhooks;
 using Abp.Domain.Uow;
 using Abp.Json.SystemTextJson;
 using Abp.Modules;
@@ -25,6 +26,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.RazorPages.Infrastructure;
 using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Http;
 using Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation;
 
 namespace Abp.AspNetCore;
@@ -135,7 +137,14 @@ public static class AbpServiceCollectionExtensions
         );
 #pragma warning restore ASPDEPR003
 
-        services.AddHttpClient(AspNetCoreWebhookSender.WebhookSenderHttpClientName);
+        var webhookClientName = AspNetCoreWebhookSender.WebhookSenderHttpClientName;
+        services.AddHttpClient(webhookClientName);
+        services.PostConfigure<HttpClientFactoryOptions>(webhookClientName, options =>
+        {
+            // 设置框架默认传输，并保留应用此前或此后登记的主处理程序。
+            options.HttpMessageHandlerBuilderActions.Insert(0,
+                builder => builder.PrimaryHandler = new WebhookOutboundHttpHandler());
+        });
     }
 
     private static AbpBootstrapper AddAbpBootstrapper<TStartupModule>(IServiceCollection services,

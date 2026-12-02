@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Abp.Domain.Services;
-using Abp.Domain.Uow;
 
 namespace Abp.Webhooks
 {
@@ -11,15 +10,25 @@ namespace Abp.Webhooks
     {
         private readonly IWebhooksConfiguration _webhooksConfiguration;
         private readonly IWebhookManager _webhookManager;
+        private readonly Func<WebhookOutboundHttpHandler> _createOutboundHandler;
         
         private const string FailedRequestDefaultContent = "Webhook Send Request Failed";
 
         public DefaultWebhookSender(
             IWebhooksConfiguration webhooksConfiguration, 
             IWebhookManager webhookManager)
+            : this(webhooksConfiguration, webhookManager, () => new WebhookOutboundHttpHandler())
+        {
+        }
+
+        internal DefaultWebhookSender(
+            IWebhooksConfiguration webhooksConfiguration,
+            IWebhookManager webhookManager,
+            Func<WebhookOutboundHttpHandler> createOutboundHandler)
         {
             _webhooksConfiguration = webhooksConfiguration;
             _webhookManager = webhookManager;
+            _createOutboundHandler = createOutboundHandler;
         }
 
         public async Task<Guid> SendWebhookAsync(WebhookSenderArgs webhookSenderArgs)
@@ -110,12 +119,12 @@ namespace Abp.Webhooks
 
         protected virtual async Task<(bool isSucceed, HttpStatusCode statusCode, string content)> SendHttpRequest(HttpRequestMessage request)
         {
-            using (var client = new HttpClient
+            using (var client = new HttpClient(_createOutboundHandler())
             {
                 Timeout = _webhooksConfiguration.TimeoutDuration
             })
             {
-                var response = await client.SendAsync(request);
+                using var response = await client.SendAsync(request);
 
                 var isSucceed = response.IsSuccessStatusCode;
                 var statusCode = response.StatusCode;
