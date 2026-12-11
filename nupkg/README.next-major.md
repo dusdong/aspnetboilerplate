@@ -18,6 +18,27 @@ python3 -B nupkg/pack-next-major.py modules \
 
 制包通过显式 MSBuild 属性和后置导入将源码项目引用换为精确候选包。每包先用独立缓存还原并核对包源、精确版本、包字节和编译及运行资产，然后使用该还原结果构建。除十一件框架候选外，独立引擎、Collection 和第三方包从 nuget.org 还原。普通构建仍按原项目与程序集身份运行。
 
+## 符号配对和源码取件
+
+显式制包启用 Roslyn 确定性源根映射。Git 源码使用 `/_/`，中间产物中的源码使用 `/_generated/<程序集>/`。现有 ConfigureAwait.Fody 编织保留。Fody 6.9.3 使用实际符号文件重写 CodeView，默认 `obj` 目录也会生成绝对路径。新线编译在编织完成后、复制输出和归档前核对 Portable PDB ID 和 PE 校验和，并将已确认指向本次中间 PDB 的 CodeView 路径写为文件名。这个步骤仅接受当前编译的未签名中间产物，保留 CodeView ID、PDB 和其他 DLL 数据。任一条件不符时制包失败。不同绝对根的试制得到相同的 PDB、文档摘要和调试标识。Fody 的 PE 布局和归档时间仍可能影响整件字节，使用同批清单核对摘要。
+
+制包检查按 Portable PDB 文档表逐行对账。嵌入与生成记录从 PDB 解压并按文档声明的算法复算。生成记录必须附带可校验的嵌入内容。其余记录须由包内 Source Link 指到维护 fork 的生产 SHA 和对应仓内路径，并与该提交的 Git blob 比较。各阶段 `staging/<程序集>/inspect.json` 记录逻辑路径、行号、算法、摘要及核对结果。
+
+接收者将 `verify-next-major-symbols.py`、`next_major_symbols.py`、`inspect-next-major.cs` 复制到独立目录，准备 .NET 10 SDK 和 Python 3.11 或以上版本。依据另行取得的批次清单确认输入摘要，再从独立目录运行以下命令。
+
+```sh
+python3 -B ./verify-next-major-symbols.py \
+  --commit "$candidate_commit" --feed "$candidate_output/feed" \
+  --symbols "$candidate_output/symbols" --output "$verification_report" \
+  --work "$verification_work" --jobs 8 --timeout 20
+```
+
+核验器重读十一份主包、符号包、DLL 和 Portable PDB。它按文档实际映射解析出的固定 HTTPS URL 请求文件，并记录逐包归档及成员摘要、文档总数、来源类别和每项结果。校验全部通过时退出 0。归档或配对问题保留在逐包 `issues`。已验证的嵌入与生成记录直接计入 `verified`。远端内容摘要不符计入 `failed`。服务错误、重定向或连接中断计入 `pending`，阻止退出 0。路径诊断使用包成员、逻辑路径或文档行号。
+
+中断后使用相同参数和工作目录续核。工具按批次、URL、算法及摘要复用已经由 HTTPS 下载并核实的响应，复用时重新校验字节。工作目录保留下载证据，独立复验使用新的工作目录。诊断报告中的 `https` 表示当次下载，`httpsCache` 表示本工作目录内的前次验收响应。
+
+可用 `python3 -B -m unittest discover -s nupkg/tests -p test_next_major_symbols.py -v` 运行制包符号回归。
+
 ## 映射消费验证
 
 完整十一包核对后，从协调仓取固定模板 Git 对象与现有 `validation/automapper` 程序，使用新缓存对实包执行映射验收。该消费者从同一候选源还原适配器及 Module Zero 配套包，从 nuget.org 还原锁定的独立引擎、Collection 和 SQLite Provider。结果保存在 `mapping/business.json`、`mapping/consumed.json` 及本次命令日志。

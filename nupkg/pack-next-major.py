@@ -1,7 +1,7 @@
 """从固定框架提交生产并逐包核对 .NET 10 本地候选。"""
 
 import argparse
-from hashlib import sha256
+from hashlib import new as hash_bytes, sha256
 import json
 import os
 from pathlib import Path
@@ -11,15 +11,11 @@ import sys
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from next_major_symbols import (CORE, MODULES, REPOSITORY, TFM, VERSION, document_rows, prepare_inspector)
+
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "11.0.0-preview.1"
-TFM = "net10.0"
 SOURCE = "https://api.nuget.org/v3/index.json"
-REPOSITORY = "https://github.com/dusdong/aspnetboilerplate.git"
-CORE = ("Abp", "Abp.Web.Common", "Abp.AspNetCore", "Abp.EntityFramework.Common", "Abp.EntityFrameworkCore")
-MODULES = ("Abp.AutoMapper", "Abp.Castle.Log4Net", "Abp.AspNetCore.SignalR", "Abp.Zero.Common",
-           "Abp.ZeroCore", "Abp.ZeroCore.EntityFrameworkCore")
 PROPERTIES = ("PackageId", "PackageVersion", "AssemblyName", "RootNamespace", "TargetFramework", "TargetFrameworks",
               "TargetPath", "ProjectAssetsFile", "RepositoryCommit", "RepositoryUrl",
               "GeneratePackageOnBuild", "IncludeSymbols", "SymbolPackageFormat", "Version")
@@ -111,7 +107,7 @@ class Pack:
         self.config = self.root / "NuGet.Config"
         ET.ElementTree(cfg).write(self.config, encoding="utf-8", xml_declaration=True)
 
-    def run(self, label, *args, cwd=ROOT):
+    def run(self, label, *args, cwd=ROOT, public_error=None):
         command = [self.options.dotnet, *map(str, args)]
         log = self.root / "logs" / f"{label}.log"
         result = subprocess.run(command, cwd=cwd, env=self.env, capture_output=True)
@@ -120,7 +116,8 @@ class Pack:
         with (self.root / "commands.jsonl").open("a", encoding="utf-8") as stream:
             stream.write(json.dumps({"command": command, "cwd": str(cwd), "exit": result.returncode,
                                      "stdout": str(log)}, ensure_ascii=False) + "\n")
-        require(result.returncode == 0, f"{label} 退出 {result.returncode}，查看 {log} 与 {log.with_suffix('.stderr')}")
+        require(result.returncode == 0, public_error or
+                f"{label} 退出 {result.returncode}，查看 {log} 与 {log.with_suffix('.stderr')}")
         return result.stdout
 
     def source_proof(self):
@@ -139,7 +136,7 @@ class Pack:
             "coreBaselineSha256": digest(self.options.mapping.with_name("core-baseline.json")),
             "inputs": {path: digest(ROOT / path) for path in ("global.json", "nupkg/pack-next-major.py",
                        "nupkg/next-major-candidate.targets", "nupkg/README.next-major-package.md",
-                       "nupkg/inspect-next-major.cs", "LICENSE.md", "nupkg/abp_nupkg.png")},
+                       "nupkg/inspect-next-major.cs", "nupkg/next_major_symbols.py", "LICENSE.md", "nupkg/abp_nupkg.png")},
         }
         shutil.copyfile(self.options.mapping, self.root / "candidate-mapping.json")
         shutil.copyfile(self.options.mapping.with_name("core-baseline.json"), self.root / "core-baseline.json")
@@ -246,7 +243,8 @@ class Pack:
             require(digest(built) == digest(dll) and digest(built.with_suffix(".pdb")) == digest(pdb),
                     f"{package_id}: 归档 DLL 或 PDB 与 Release 输出不符")
             inspection = json.loads(self.run(f"{name}-inspect", "run", "--project", self.tool, "--no-build",
-                                             "-c", "Release", "--", dll, pdb))
+                                             "-c", "Release", "--", dll, pdb,
+                                             public_error=f"{package_id}: {dll_member} / {pdb_member} 结构无效"))
             require(inspection["assembly"]["name"] == name and inspection["target"] == ".NETCoreApp,Version=v10.0"
                     and ordinary["RootNamespace"] == candidate["RootNamespace"],
                     f"{package_id}: 程序集、根命名空间或 TargetFrameworkAttribute 不符")
@@ -254,8 +252,14 @@ class Pack:
                 require(inspection["assembly"] == baseline["assembly"] and
                         inspection["manifestResources"] == baseline["manifestResources"],
                         f"{package_id}: 程序集身份或清单资源与签后 .NET 10 基线不符")
-            self.verify_sources(name, inspection)
+            issues, rows = document_rows(inspection, self.commit)
+            self.verify_sources(rows)
+            inspection["issues"] = issues
+            inspection["sourceVerification"] = rows
             write(stage / "inspect.json", inspection)
+            failures = issues + [f"{row['name'] or row['row']} {row['reason']}" for row in rows
+                                 if row["status"] == "mismatch"]
+            require(not failures, f"{package_id}: {dll_member} / {pdb_member} " + "; ".join(failures))
         return {
             "nupkg": {"name": nupkg.name, "sha256": digest(nupkg), "members": main_entries},
             "snupkg": {"name": snupkg.name, "sha256": digest(snupkg), "members": symbol_entries},
@@ -263,37 +267,21 @@ class Pack:
             "pdb": {"path": pdb_member, "sha256": digest(pdb)}, "inspection": inspection,
         }
 
-    def verify_sources(self, name, inspection):
-        urls = inspection["sourceLink"]["documents"]
-        prefix = f"https://raw.githubusercontent.com/dusdong/aspnetboilerplate/{self.commit}/"
-        links = [pattern[:-1] for pattern, url in urls.items() if pattern.endswith("*") and url == prefix + "*"]
-        require(links, f"{name}: Source Link 未记录候选提交 {self.commit}")
-        source_count = 0
-        for document in inspection["documents"]:
-            for link in links:
-                if document["name"].startswith(link):
-                    relative = document["name"][len(link):]
-                    break
+    def verify_sources(self, rows):
+        for row in rows:
+            if row["status"] != "pending":
+                continue
+            relative = row["name"].removeprefix("/_/")
+            # 核对固定 Git 对象，忽略文件或当前检出内容均不能替代提交。
+            source = subprocess.run(["git", "-C", ROOT, "cat-file", "blob", f"{self.commit}:{relative}"],
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            if source.returncode or hash_bytes(row["algorithm"], source.stdout).hexdigest() != row["hash"]:
+                row.update(status="mismatch", reason="source.gitBlob")
             else:
-                continue
-            if not relative.startswith("src/") or document["embedded"]:
-                continue
-            file = ROOT / relative
-            require(file.is_file() and document["hash"] == digest(file),
-                    f"{name}: PDB 源文件未匹配到候选提交的 SHA-256：{relative}")
-            source_count += 1
-        require(source_count, f"{name}: PDB 没有可复核的已跟踪源码文件")
+                row.update(status="verified", verifiedBy="gitBlob")
 
     def prepare_tool(self):
-        directory = self.root / "tool"
-        directory.mkdir()
-        self.tool = directory / "inspect-next-major.csproj"
-        shutil.copyfile(ROOT / "nupkg/inspect-next-major.cs", directory / "Program.cs")
-        self.tool.write_text(
-            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
-            '<OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>'
-            '</PropertyGroup></Project>\n', encoding="utf-8",
-        )
+        self.tool = prepare_inspector(self.root / "tool")
         self.run("inspect-restore", "restore", self.tool, "--configfile", self.config, "--disable-build-servers")
         self.run("inspect-build", "build", self.tool, "--no-restore", "--disable-build-servers", "-c", "Release")
 
@@ -307,7 +295,8 @@ class Pack:
                 f"{pack_id}: 映射中的项目、目标、版本或来源不符")
         common = ("-p:Configuration=Release", "-p:UseSharedCompilation=false", f"-p:ArtifactsPath={self.root / 'artifacts'}")
         pack = (*common, "-p:DuNextMajorPack=true", f"-p:RepositoryCommit={self.commit}",
-                f"-p:RepositoryBranch={self.options.branch}",
+                f"-p:RepositoryBranch={self.options.branch}", f"-p:DuNextMajorDotnet={self.options.dotnet}",
+                f"-p:DuNextMajorInspector={self.tool.parent / 'bin' / 'Release' / TFM / 'inspect-next-major.dll'}",
                 f"-p:CustomAfterMicrosoftCommonTargets={ROOT / 'nupkg/next-major-candidate.targets'}")
         normal = self.evaluate(name, project, "normal-evaluation", common)["Properties"]
         evaluation = self.evaluate(name, project, "pack-evaluation", pack)

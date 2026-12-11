@@ -12,6 +12,8 @@
     <PackageProjectUrl>https://github.com/dusdong/aspnetboilerplate</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <!-- 此导入晚于 Roslyn 的默认属性求值，需显式启用源根映射。 -->
+    <DeterministicSourcePaths>true</DeterministicSourcePaths>
   </PropertyGroup>
   <ItemGroup Condition="'$(DuNextMajorPack)' == 'true'">
     <PackageReference Include="@(ProjectReference->'Du.%(Filename)')" Version="[$(PackageVersion)]" />
@@ -27,4 +29,23 @@
     <PackageReference Include="Du.AutoMapper" Version="[14.0.1]" />
     <PackageReference Include="Du.AutoMapper.Collection" Version="[11.0.1]" />
   </ItemGroup>
+  <Target Name="DuMapNextMajorIntermediateSources" BeforeTargets="CoreCompile"
+          DependsOnTargets="_SetPathMapFromSourceRoots" Condition="'$(DuNextMajorPack)' == 'true'">
+    <!-- 中间输出通常位于 Git 根之外，CodeView 和生成源码均使用此逻辑路径。 -->
+    <PropertyGroup>
+      <_DuNextMajorIntermediate>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)'))</_DuNextMajorIntermediate>
+      <_DuNextMajorIntermediateKey>$([MSBuild]::ValueOrDefault('$(_DuNextMajorIntermediate)', '').Replace(',', ',,').Replace('=', '=='))</_DuNextMajorIntermediateKey>
+      <PathMap>$(_DuNextMajorIntermediateKey)=/_generated/$(MSBuildProjectName)/,$(PathMap)</PathMap>
+    </PropertyGroup>
+  </Target>
+  <Target Name="DuNormalizeNextMajorCodeView" BeforeTargets="CopyFilesToOutputDirectory"
+          Condition="'$(DuNextMajorPack)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <!-- Fody/Mono.Cecil 重新写入中间 PDB 的物理路径。先核对配对，再规范化编译中间产物。 -->
+    <Error Condition="'$(DuNextMajorDotnet)' == '' or !Exists('$(DuNextMajorInspector)')"
+           Text="显式候选制包需要已构建的符号检查器。" />
+    <PropertyGroup>
+      <_DuNextMajorSymbolFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', '$(TargetName).pdb'))</_DuNextMajorSymbolFile>
+    </PropertyGroup>
+    <Exec Command="&quot;$(DuNextMajorDotnet)&quot; &quot;$(DuNextMajorInspector)&quot; --normalize-fody-codeview &quot;@(IntermediateAssembly->'%(FullPath)')&quot; &quot;$(_DuNextMajorSymbolFile)&quot;" />
+  </Target>
 </Project>
