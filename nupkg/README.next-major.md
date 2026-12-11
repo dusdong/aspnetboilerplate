@@ -1,16 +1,44 @@
 # .NET 10 新主版本候选制包
 
-这个入口从同一干净的框架提交生产 `11.0.0-preview.1`。需要 Python 3.11 或以上、仓库 `global.json` 锁定的 .NET SDK，以及协调仓 OpenSpec 中同一批的 `candidate-mapping.json` 与同目录的 `core-baseline.json`。为输出选择开发卷上的绝对路径。验证副本的 `origin` 应为维护 fork，指定本地候选分支和完整提交。
+这个入口从同一干净的框架提交生产 `11.0.0-preview.1`。需要 Python 3.11 或以上及仓库 `global.json` 锁定的 .NET SDK。制包使用协调仓归档的 `openspec/changes/archive/2026-12-11-target-next-major-core-net10-only/candidate-mapping.json` 与同目录的 `core-baseline.json`。
+
+制包检出须保留 Git blob 的原字节。Git 状态干净时，`core.autocrlf=true` 仍可能把 LF 转为 CRLF，改变嵌入资源和 PDB 源码摘要。使用下列命令在首次检出前设置换行策略。将 `coordinator` 指向协调仓，将 `coordinator_commit` 设为记录本批框架 gitlink 的完整协调仓提交。为 `candidate_source` 和 `candidate_output` 选择开发卷上两个独立的新绝对路径。
+
+```sh
+set -eu
+coordinator="$(git -C "$coordinator" rev-parse --show-toplevel)"
+candidate_mapping="$coordinator/openspec/changes/archive/2026-12-11-target-next-major-core-net10-only/candidate-mapping.json"
+test -f "$candidate_mapping"
+test -f "$(dirname "$candidate_mapping")/core-baseline.json"
+
+candidate_commit="$(git -C "$coordinator" rev-parse --verify "${coordinator_commit}:aspnetboilerplate")"
+candidate_branch=dev
+candidate_ref="refs/heads/$candidate_branch"
+git clone --config core.autocrlf=false --config core.eol=lf \
+  --branch "$candidate_branch" --single-branch \
+  https://github.com/dusdong/aspnetboilerplate.git "$candidate_source"
+
+cd "$candidate_source"
+test "$(git config --get core.autocrlf)" = false
+test "$(git config --get core.eol)" = lf
+test "$(git symbolic-ref HEAD)" = "$candidate_ref"
+test "$(git rev-parse HEAD)" = "$candidate_commit"
+test "$(git rev-parse "$candidate_ref")" = "$candidate_commit"
+test "$(git rev-parse "refs/remotes/origin/$candidate_branch")" = "$candidate_commit"
+test -z "$(git status --porcelain --untracked-files=all)"
+```
+
+正式生产核对的是 `refs/heads/dev` 与协调仓 gitlink 指向的提交。校验失败时，先核对实际分支尖端和协调仓登记。试制可将 `candidate_branch` 设为维护 fork 的试制分支，并将 `candidate_commit` 设为该分支已登记的完整提交，沿用相同核对步骤。可用 `git ls-files --eol -- src` 检查检出换行。发现 `i/lf w/crlf` 时，使用上述配置重新克隆到新目录。
 
 在候选检出根目录执行。先生产五核心，供单目标消费者启动。第二步继续使用同一个输出目录，用五份已核对的核心实包按顺序制取六个配套模块。
 
 ```sh
 python3 -B nupkg/pack-next-major.py core \
-  --commit "$candidate_commit" --branch refs/heads/codex/net10-next11 \
+  --commit "$candidate_commit" --branch "$candidate_ref" \
   --mapping "$candidate_mapping" --output "$candidate_output"
 
 python3 -B nupkg/pack-next-major.py modules \
-  --commit "$candidate_commit" --branch refs/heads/codex/net10-next11 \
+  --commit "$candidate_commit" --branch "$candidate_ref" \
   --mapping "$candidate_mapping" --output "$candidate_output"
 ```
 
@@ -45,7 +73,7 @@ python3 -B ./verify-next-major-symbols.py \
 
 ```sh
 python3 -B nupkg/pack-next-major.py mapping \
-  --commit "$candidate_commit" --branch refs/heads/codex/net10-next11 \
+  --commit "$candidate_commit" --branch "$candidate_ref" \
   --mapping "$candidate_mapping" --output "$candidate_output" \
   --consumer-repo "$coordinator"
 ```
