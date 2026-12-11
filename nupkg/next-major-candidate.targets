@@ -1,0 +1,30 @@
+<Project>
+  <PropertyGroup Condition="'$(DuNextMajorPack)' == 'true'">
+    <PackageId>Du.$(PackageId)</PackageId>
+    <PackageVersion>11.0.0-preview.1</PackageVersion>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <DebugType>portable</DebugType>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/dusdong/aspnetboilerplate.git</RepositoryUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageProjectUrl>https://github.com/dusdong/aspnetboilerplate</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DuNextMajorPack)' == 'true'">
+    <PackageReference Include="@(ProjectReference->'Du.%(Filename)')" Version="[$(PackageVersion)]" />
+    <ProjectReference Remove="@(ProjectReference)" />
+    <None Include="$(MSBuildThisFileDirectory)README.next-major-package.md" Pack="true" PackagePath="README.md" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DuNextMajorPack)' == 'true' and '$(MSBuildProjectName)' == 'Abp.AspNetCore'">
+    <PackageReference Remove="Du.Abp" />
+    <PackageReference Include="Du.Abp" Version="[$(PackageVersion)]" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DuNextMajorPack)' == 'true' and '$(MSBuildProjectName)' == 'Abp.AutoMapper'">
+    <PackageReference Remove="AutoMapper;AutoMapper.Collection" />
+    <PackageReference Include="Du.AutoMapper" Version="[14.0.1]" />
+    <PackageReference Include="Du.AutoMapper.Collection" Version="[11.0.1]" />
+  </ItemGroup>
+</Project>
