@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using Abp.Configuration.Startup;
 using Abp.Dependency;
@@ -8,6 +7,8 @@ using Abp.Runtime.Caching;
 using Abp.Runtime.Caching.Configuration;
 using Abp.Runtime.Caching.Memory;
 using Castle.MicroKernel.Registration;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Internal;
 using NSubstitute;
 using Shouldly;
 using Xunit;
@@ -130,44 +131,29 @@ namespace Abp.Tests.Runtime.Caching.Memory
         [Fact]
         public void DefaultAbsoluteExpireTimeFactory_Test()
         {
-            var cache = _cacheManager.GetCache<string, MyCacheItem>("MyCacheItems");
+            var now = DateTimeOffset.UnixEpoch;
+            var clock = Substitute.For<ISystemClock>();
+            clock.UtcNow.Returns(_ => now);
+            LocalIocManager.Resolve<IAbpStartupConfiguration>().Caching.MemoryCacheOptions
+                .Returns(new MemoryCacheOptions { Clock = clock });
+            var cache = _cacheManager.GetCache<string, MyCacheItem>("AbsoluteExpiration");
+            var lifetime = TimeSpan.FromMilliseconds(800);
+            cache.DefaultAbsoluteExpireTimeFactory = _ => now + lifetime;
 
-            cache.DefaultAbsoluteExpireTimeFactory = _ => DateTimeOffset.Now + TimeSpan.FromMilliseconds(800);
+            var creations = 0;
+            MyCacheItem Read() => cache.Get("A", () => new MyCacheItem(++creations));
 
-            var absoluteExpireTimeChangedCount = 0;
-            for (var i = 0; i < 10; i++)
+            for (var generation = 1; generation <= 3; generation++)
             {
-                cache.Get("A", () =>
+                Read().Value.ShouldBe(generation);
+                now += lifetime - TimeSpan.FromTicks(1);
+                for (var i = 0; i < 10; i++)
                 {
-                    absoluteExpireTimeChangedCount++;
-                    return new MyCacheItem();
-                });
+                    Read().Value.ShouldBe(generation);
+                }
+                creations.ShouldBe(generation);
+                now += TimeSpan.FromTicks(1);
             }
-            absoluteExpireTimeChangedCount.ShouldBe(1);
-
-            Thread.Sleep(1 * 1000);
-
-            for (var i = 0; i < 10; i++)
-            {
-                cache.Get("A", () =>
-                {
-                    absoluteExpireTimeChangedCount++;
-                    return new MyCacheItem();
-                });
-            }
-            absoluteExpireTimeChangedCount.ShouldBe(2);
-
-            Thread.Sleep(1 * 1000);
-
-            for (var i = 0; i < 10; i++)
-            {
-                cache.Get("A", () =>
-                {
-                    absoluteExpireTimeChangedCount++;
-                    return new MyCacheItem();
-                });
-            }
-            absoluteExpireTimeChangedCount.ShouldBe(3);
         }
 
         [Serializable]

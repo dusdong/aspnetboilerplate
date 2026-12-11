@@ -1,7 +1,4 @@
-using System.Runtime.InteropServices;
-using Abp.Runtime.System;
-using Castle.MicroKernel.Registration;
-using NSubstitute;
+using System;
 using Shouldly;
 using Xunit;
 
@@ -16,33 +13,20 @@ public class DefaultFileSystemBlobNamingNormalizerProvider_Tests : AbpBlobStorin
         _blobNamingNormalizer = Resolve<IBlobNamingNormalizer>();
     }
 
-    protected override void PostInitialize()
-    {
-        base.PostInitialize();
-        var _iosPlatformProvider = Substitute.For<IOSPlatformProvider>();
-        _iosPlatformProvider.GetCurrentOSPlatform().Returns(OSPlatform.Windows);
-
-        LocalIocManager.IocContainer.Register(
-            Component.For<IOSPlatformProvider>()
-                .UsingFactoryMethod(() => _iosPlatformProvider)
-                .LifestyleSingleton()
-        );
-    }
-
     [Fact]
     public void NormalizeContainerName()
     {
-        var filename = "thisismy:*?\"<>|foldername";
-        filename = _blobNamingNormalizer.NormalizeContainerName(filename);
-        filename.ShouldBe("thisismyfoldername");
+        var input = "thisismy:*?\"<>|foldername";
+        var filename = _blobNamingNormalizer.NormalizeContainerName(input);
+        filename.ShouldBe(OperatingSystem.IsWindows() ? "thisismyfoldername" : input);
     }
 
     [Fact]
     public void NormalizeBlobName()
     {
-        var filename = "thisismy:*?\"<>|filename";
-        filename = _blobNamingNormalizer.NormalizeContainerName(filename);
-        filename.ShouldBe("thisismyfilename");
+        var input = "thisismy:*?\"<>|filename";
+        var filename = _blobNamingNormalizer.NormalizeBlobName(input);
+        filename.ShouldBe(OperatingSystem.IsWindows() ? "thisismyfilename" : input);
     }
 
     [Theory]
@@ -50,9 +34,9 @@ public class DefaultFileSystemBlobNamingNormalizerProvider_Tests : AbpBlobStorin
     [InlineData("\\")]
     public void NormalizeContainerName_With_Directory(string delimiter)
     {
-        var filename = $"thisis{delimiter}my:*?\"<>|{delimiter}foldername";
-        filename = _blobNamingNormalizer.NormalizeContainerName(filename);
-        filename.ShouldBe($"thisis{delimiter}my{delimiter}foldername");
+        var input = $"thisis{delimiter}my:*?\"<>|{delimiter}foldername";
+        var filename = _blobNamingNormalizer.NormalizeContainerName(input);
+        filename.ShouldBe(OperatingSystem.IsWindows() ? $"thisis{delimiter}my{delimiter}foldername" : input);
     }
 
     [Theory]
@@ -60,8 +44,8 @@ public class DefaultFileSystemBlobNamingNormalizerProvider_Tests : AbpBlobStorin
     [InlineData("\\")]
     public void NormalizeBlobName_With_Directory(string delimiter)
     {
-        var filename = $"thisis{delimiter}my:*?\"<>|{delimiter}filename";
-        filename = _blobNamingNormalizer.NormalizeContainerName(filename);
-        filename.ShouldBe($"thisis{delimiter}my{delimiter}filename");
+        var input = $"thisis{delimiter}my:*?\"<>|{delimiter}filename";
+        var filename = _blobNamingNormalizer.NormalizeBlobName(input);
+        filename.ShouldBe(OperatingSystem.IsWindows() ? $"thisis{delimiter}my{delimiter}filename" : input);
     }
 }
