@@ -4,7 +4,7 @@ from pathlib import Path
 import shutil
 from urllib.parse import quote
 
-VERSION = "11.0.0-preview.1"
+VERSION = "10.6.0-preview.1"
 TFM = "net10.0"
 REPOSITORY = "https://github.com/dusdong/aspnetboilerplate.git"
 RAW_REPOSITORY = "https://raw.githubusercontent.com/dusdong/aspnetboilerplate/"

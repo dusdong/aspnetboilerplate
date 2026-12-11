@@ -1,4 +1,4 @@
-# 下一主版本的构建与测试
+# 10.6 单目标框架的构建与测试
 
 在框架候选提交的干净副本中，从仓库根目录执行。用 [global.json](../global.json) 固定的 .NET SDK `10.0.405`，核对 `Microsoft.NETCore.App` 和 `Microsoft.AspNetCore.App` 均为 `10.0.16`。在 Windows 上使用 PowerShell，按本机架构安装 SDK。远程工作流使用 Windows x64，独立 Windows ARM64 来宾的回执只覆盖相应的系统和架构。
 

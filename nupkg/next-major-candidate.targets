@@ -1,7 +1,8 @@
 <Project>
   <PropertyGroup Condition="'$(DuNextMajorPack)' == 'true'">
     <PackageId>Du.$(PackageId)</PackageId>
-    <PackageVersion>11.0.0-preview.1</PackageVersion>
+    <PackageVersion>$(DuNextMajorVersion)</PackageVersion>
+    <PackageReleaseNotes Condition="'$(DuNextMajorPreflight)' == 'true'">本地制包预验。该归档仅用于验证工作树中的制包工具，不得发行。</PackageReleaseNotes>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -20,6 +21,10 @@
     <ProjectReference Remove="@(ProjectReference)" />
     <None Include="$(MSBuildThisFileDirectory)README.next-major-package.md" Pack="true" PackagePath="README.md" Visible="false" />
   </ItemGroup>
+  <Target Name="DuRequireNextMajorVersion" BeforeTargets="CollectPackageReferences;GenerateNuspec"
+          Condition="'$(DuNextMajorPack)' == 'true' and '$(DuNextMajorVersion)' == ''">
+    <Error Text="请使用制包入口设置显式候选版本。" />
+  </Target>
   <ItemGroup Condition="'$(DuNextMajorPack)' == 'true' and '$(MSBuildProjectName)' == 'Abp.AspNetCore'">
     <PackageReference Remove="Du.Abp" />
     <PackageReference Include="Du.Abp" Version="[$(PackageVersion)]" />

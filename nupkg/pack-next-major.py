@@ -1,4 +1,4 @@
-"""从固定框架提交生产并逐包核对 .NET 10 本地候选。"""
+"""制取并逐包核对 10.6 的 .NET 10 框架候选。"""
 
 import argparse
 from hashlib import new as hash_bytes, sha256
@@ -18,6 +18,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = "https://api.nuget.org/v3/index.json"
 SDK = "10.0.405"
 RUNTIME = "10.0.16"
+PREFLIGHT_MARKER = "本地制包预验。该归档仅用于验证工作树中的制包工具，不得发行。"
+TOOL_INPUTS = ("nupkg/pack-next-major.py", "nupkg/next-major-candidate.targets",
+               "nupkg/README.next-major-package.md", "nupkg/inspect-next-major.cs", "nupkg/next_major_symbols.py")
+PREFLIGHT_PATHS = {*TOOL_INPUTS, "nupkg/README.next-major.md", "doc/next-major-build.md"}
 PROPERTIES = ("PackageId", "PackageVersion", "AssemblyName", "RootNamespace", "TargetFramework", "TargetFrameworks",
               "TargetPath", "ProjectAssetsFile", "RepositoryCommit", "RepositoryUrl",
               "GeneratePackageOnBuild", "IncludeSymbols", "SymbolPackageFormat", "Version")
@@ -79,6 +83,8 @@ class Pack:
         require(self.mapping["plannedVersion"] == VERSION and self.mapping["sources"]["nuget.org"] == SOURCE,
                 "候选映射的版本或 NuGet 源不符")
         require(set(self.packages) == {f"Du.{name}" for name in (*CORE, *MODULES)}, "候选映射必须覆盖指定的十一包")
+        require(digest(options.core_baseline) == self.mapping["coreBaselineSha256"],
+                "五核心签后契约基线的摘要与映射不符")
         self.versions = {name: VERSION for name in self.packages}
         self.reuse = self.mapping["independentReuse"]
         require({name: row["version"] for name, row in self.reuse.items()} ==
@@ -124,8 +130,16 @@ class Pack:
 
     def source_proof(self):
         self.commit = git("rev-parse", "HEAD")
-        require(self.commit == self.options.commit and git("status", "--porcelain", "--untracked-files=all") == "",
-                "须在指定完整提交的干净框架检出中运行")
+        require(self.commit == self.options.commit, "须从指定完整框架提交制包")
+        status = git("status", "--porcelain", "--untracked-files=all")
+        if self.options.local_preflight:
+            paths = set(git("diff", "--no-renames", "--name-only", "HEAD").splitlines())
+            untracked = git("ls-files", "--others", "--exclude-standard").splitlines()
+            require(paths <= PREFLIGHT_PATHS and not untracked,
+                    "本地预验只允许登记的制包工具及说明存在工作树差异")
+            require(git("diff", "--cached", "--name-only") == "", "本地预验要求暂存为空")
+        else:
+            require(not status, "须在指定完整提交的干净框架检出中运行")
         remote = git("remote", "get-url", "origin").removesuffix(".git")
         require(remote == REPOSITORY.removesuffix(".git"), "框架检出的 origin 应登记维护 fork")
         branch = self.options.branch
@@ -137,13 +151,14 @@ class Pack:
             "commit": self.commit, "tree": git("rev-parse", "HEAD^{tree}"), "repository": REPOSITORY,
             "branch": branch, "version": VERSION, "tfm": TFM, "mappingSha256": digest(self.options.mapping),
             "sdk": sdk,
-            "coreBaselineSha256": digest(self.options.mapping.with_name("core-baseline.json")),
-            "inputs": {path: digest(ROOT / path) for path in ("global.json", "nupkg/pack-next-major.py",
-                       "nupkg/next-major-candidate.targets", "nupkg/README.next-major-package.md",
-                       "nupkg/inspect-next-major.cs", "nupkg/next_major_symbols.py", "LICENSE.md", "nupkg/abp_nupkg.png")},
+            "coreBaselineSha256": digest(self.options.core_baseline),
+            "mode": "local-preflight" if self.options.local_preflight else "production",
+            "toolCommit": None if self.options.local_preflight else self.commit,
+            "inputs": {path: digest(ROOT / path) for path in
+                       (*TOOL_INPUTS, "global.json", "LICENSE.md", "nupkg/abp_nupkg.png")},
         }
         shutil.copyfile(self.options.mapping, self.root / "candidate-mapping.json")
-        shutil.copyfile(self.options.mapping.with_name("core-baseline.json"), self.root / "core-baseline.json")
+        shutil.copyfile(self.options.core_baseline, self.root / "core-baseline.json")
         write(self.root / "source.json", self.proof)
 
     def evaluate(self, name, project, label, properties):
@@ -222,6 +237,8 @@ class Pack:
                         and repository is not None and repository.attrib == {
                             "type": "git", "url": REPOSITORY, "branch": self.options.branch, "commit": self.commit,
                         }, f"{archive.filename}: 包 ID、版本或仓库元数据不符")
+                require((metadata.findtext("{*}releaseNotes") == PREFLIGHT_MARKER) == self.options.local_preflight,
+                        f"{archive.filename}: 本地预验标记与制包模式不符")
                 groups = metadata.findall("{*}dependencies/{*}group")
                 require(len(groups) == 1 and groups[0].get("targetFramework") == TFM,
                         f"{archive.filename}: 依赖目标不符")
@@ -301,7 +318,9 @@ class Pack:
                 and plan["version"] == VERSION and plan["source"] == "next-major-local",
                 f"{pack_id}: 映射中的项目、目标、版本或来源不符")
         common = ("-p:Configuration=Release", "-p:UseSharedCompilation=false", f"-p:ArtifactsPath={self.root / 'artifacts'}")
-        pack = (*common, "-p:DuNextMajorPack=true", f"-p:RepositoryCommit={self.commit}",
+        pack = (*common, "-p:DuNextMajorPack=true", f"-p:DuNextMajorVersion={VERSION}",
+                f"-p:DuNextMajorPreflight={str(self.options.local_preflight).lower()}",
+                f"-p:RepositoryCommit={self.commit}",
                 f"-p:RepositoryBranch={self.options.branch}", f"-p:DuNextMajorDotnet={self.options.dotnet}",
                 f"-p:DuNextMajorInspector={self.tool.parent / 'bin' / 'Release' / TFM / 'inspect-next-major.dll'}",
                 f"-p:CustomAfterMicrosoftCommonTargets={ROOT / 'nupkg/next-major-candidate.targets'}")
@@ -394,7 +413,7 @@ class Pack:
 
     def produce(self):
         self.source_proof()
-        baseline = read(self.options.mapping.with_name("core-baseline.json"))
+        baseline = read(self.options.core_baseline)
         products = {}
         if self.options.scope == "core":
             self.feed.mkdir()
@@ -431,6 +450,8 @@ def main():
     parser.add_argument("--commit", required=True)
     parser.add_argument("--branch", required=True)
     parser.add_argument("--mapping", type=Path, required=True)
+    parser.add_argument("--core-baseline", type=Path, required=True, help="固定同目标签后核心契约基线")
+    parser.add_argument("--local-preflight", action="store_true", help="使用工作树制包工具生成仅供本地验证的归档")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dotnet", default="dotnet")
     parser.add_argument("--consumer-repo", type=Path, help="含固定模板 Git 对象及映射探针的协调仓")
@@ -438,6 +459,7 @@ def main():
     if options.scope == "mapping" and options.consumer_repo is None:
         parser.error("mapping 需要 --consumer-repo")
     options.mapping = options.mapping.resolve()
+    options.core_baseline = options.core_baseline.resolve()
     try:
         packer = Pack(options)
         try:
