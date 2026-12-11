@@ -85,6 +85,10 @@ jobs:
           }
 
       - name: 测试默认解决方案的 Release 目标
+        # 回环测试必须直连本机，确保其断言不受 Windows 自动代理设置影响。
+        env:
+          HTTP_PROXY: 'http://127.0.0.1:9'
+          NO_PROXY: '127.0.0.1,localhost,::1'
         run: |
           dotnet test Abp.sln -c Release --no-build --no-restore -p:GeneratePackageOnBuild=false --logger "trx;LogFilePrefix=results" --verbosity normal 2>&1 |
             Tee-Object -FilePath evidence/test.log

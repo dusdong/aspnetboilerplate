@@ -11,8 +11,20 @@ $env:NUGET_PACKAGES = Join-Path $root 'packages'
 $env:NUGET_HTTP_CACHE_PATH = Join-Path $root 'http'
 dotnet restore Abp.sln -p:Configuration=Release -p:GeneratePackageOnBuild=false
 dotnet build Abp.sln -c Release --no-restore -p:GeneratePackageOnBuild=false
-dotnet test Abp.sln -c Release --no-build --no-restore -p:GeneratePackageOnBuild=false --logger "trx;LogFilePrefix=results" --verbosity normal
+$httpProxy = $env:HTTP_PROXY
+$noProxy = $env:NO_PROXY
+try {
+    $env:HTTP_PROXY = 'http://127.0.0.1:9'
+    $env:NO_PROXY = '127.0.0.1,localhost,::1'
+    dotnet test Abp.sln -c Release --no-build --no-restore -p:GeneratePackageOnBuild=false --logger "trx;LogFilePrefix=results" --verbosity normal
+    if ($LASTEXITCODE -ne 0) { throw "整解测试失败，退出码 $LASTEXITCODE" }
+} finally {
+    $env:HTTP_PROXY = $httpProxy
+    $env:NO_PROXY = $noProxy
+}
 ```
+
+Windows 来宾的自动代理可能使两项 Webhook 回环用例先收到代理拒绝。上面的设置仅在整解测试期间生效，明确要求直接访问本机回环地址。端口 9 用作不可用的测试代理，不需要启动代理服务。还原、构建及实际应用均不使用这组环境变量。
 
 逐步检查退出码，失败时保留当前日志并停止。保留每个测试项目的 `TestResults/*.trx`。按 `UnitTestResult` 的完整名称、参数、出现次数和结果比较，单独核对 `NotExecuted` 与原因。历史核心的两项跳过涉及 Castle Unicode 注册和资源本地化，Demo 的五项涉及 OData。`Abp.MailKit.Tests` 的四个 Fact 均已注释，零项不能计入通过。核对 EF Core 查询过滤、软删除与租户隔离。下列 Module Zero 过滤器应命中四项并全部通过。
 
