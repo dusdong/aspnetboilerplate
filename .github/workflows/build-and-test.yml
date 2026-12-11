@@ -25,14 +25,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: 准备 .NET 10 SDK 和 .NET 9 共享运行时
+      - name: 准备 .NET 10 SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         env:
-          DOTNET_INSTALL_DIR: ${{ runner.temp }}/r1-dotnet
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/next-dotnet
         with:
-          dotnet-version: |
-            10.0.404
-            9.0.321
+          dotnet-version: '10.0.404'
           architecture: x64
           skip-lts-prepass: true
 
@@ -53,10 +51,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $runtimes | Tee-Object -FilePath evidence/input.log -Append
           foreach ($framework in 'Microsoft.NETCore.App', 'Microsoft.AspNetCore.App') {
-            foreach ($version in '10.0.15', '9.0.23') {
-              if (-not ($runtimes -like "$framework $version *")) {
-                throw "缺少共享运行时 $framework $version"
-              }
+            if (-not ($runtimes -like "$framework 10.0.15 *")) {
+              throw "缺少共享运行时 $framework 10.0.15"
             }
           }
 
@@ -72,20 +68,27 @@ jobs:
             Tee-Object -FilePath evidence/build.log
           exit $LASTEXITCODE
 
-      - name: 核对五个核心项目的双目标程序集
+      - name: 核对五个核心项目的单目标程序集
         run: |
           $projects = 'Abp', 'Abp.AspNetCore', 'Abp.EntityFramework.Common', 'Abp.EntityFrameworkCore', 'Abp.Web.Common'
           foreach ($project in $projects) {
-            foreach ($target in 'net9.0', 'net10.0') {
-              $dll = dotnet msbuild "src/$project/$project.csproj" -nologo -p:Configuration=Release "-p:TargetFramework=$target" -p:GeneratePackageOnBuild=false -getProperty:TargetPath
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-              if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw "找不到 $project $target 的 Release 产物 $dll" }
-              $hash = (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
-              "$project $target $hash $dll" | Tee-Object -FilePath evidence/assemblies.log -Append
+            $result = dotnet msbuild "src/$project/$project.csproj" -nologo -p:Configuration=Release -p:GeneratePackageOnBuild=false -getProperty:TargetFramework,TargetFrameworks,TargetPath
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $props = ($result | ConvertFrom-Json).Properties
+            if ($props.TargetFramework -ne 'net10.0' -or $props.TargetFrameworks) {
+              throw "$project 需要单目标 net10.0，实际为 $($props.TargetFramework) / $($props.TargetFrameworks)"
             }
+            $dll = $props.TargetPath
+            if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw "找不到 $project 的 Release 产物 $dll" }
+            $hash = (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
+            "$project $($props.TargetFramework) $hash $dll" | Tee-Object -FilePath evidence/assemblies.log -Append
           }
 
       - name: 测试默认解决方案的 Release 目标
+        # 回环测试必须直连本机，确保其断言不受 Windows 自动代理设置影响。
+        env:
+          HTTP_PROXY: 'http://127.0.0.1:9'
+          NO_PROXY: '127.0.0.1,localhost,::1'
         run: |
           dotnet test Abp.sln -c Release --no-build --no-restore -p:GeneratePackageOnBuild=false --logger "trx;LogFilePrefix=results" --verbosity normal 2>&1 |
             Tee-Object -FilePath evidence/test.log

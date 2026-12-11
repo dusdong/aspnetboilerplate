@@ -134,11 +134,7 @@ public static class EfCoreRepositoryExtensions
     /// <returns></returns>
     public static async Task<int> BatchUpdateAsync<TEntity, TPrimaryKey>(
         [NotNull] this IRepository<TEntity, TPrimaryKey> repository,
-#if NET10_0_OR_GREATER
         [NotNull] Action<UpdateSettersBuilder<TEntity>> updateExpression,
-#else
-        [NotNull] Expression<Func<SetPropertyCalls<TEntity>, SetPropertyCalls<TEntity>>> updateExpression,
-#endif
         [NotNull] Expression<Func<TEntity, bool>> predicate)
         where TEntity : Entity<TPrimaryKey>
     {
@@ -166,11 +162,7 @@ public static class EfCoreRepositoryExtensions
     /// <returns></returns>
     public static async Task<int> BatchUpdateAsync<TEntity>(
         [NotNull] this IRepository<TEntity> repository,
-#if NET10_0_OR_GREATER
         [NotNull] Action<UpdateSettersBuilder<TEntity>> updateExpression,
-#else
-        [NotNull] Expression<Func<SetPropertyCalls<TEntity>, SetPropertyCalls<TEntity>>> updateExpression,
-#endif
         [NotNull] Expression<Func<TEntity, bool>> predicate)
         where TEntity : Entity<int>
     {

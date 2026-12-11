@@ -1,0 +1,79 @@
+# .NET 10 新主版本候选制包
+
+这个入口从同一干净的框架提交生产 `11.0.0-preview.1`。需要 Python 3.11 或以上及仓库 `global.json` 锁定的 .NET SDK。制包使用协调仓归档的 `openspec/changes/archive/2026-12-11-target-next-major-core-net10-only/candidate-mapping.json` 与同目录的 `core-baseline.json`。
+
+制包检出须保留 Git blob 的原字节。Git 状态干净时，`core.autocrlf=true` 仍可能把 LF 转为 CRLF，改变嵌入资源和 PDB 源码摘要。使用下列命令在首次检出前设置换行策略。将 `coordinator` 指向协调仓，将 `coordinator_commit` 设为记录本批框架 gitlink 的完整协调仓提交。为 `candidate_source` 和 `candidate_output` 选择开发卷上两个独立的新绝对路径。
+
+```sh
+set -eu
+coordinator="$(git -C "$coordinator" rev-parse --show-toplevel)"
+candidate_mapping="$coordinator/openspec/changes/archive/2026-12-11-target-next-major-core-net10-only/candidate-mapping.json"
+test -f "$candidate_mapping"
+test -f "$(dirname "$candidate_mapping")/core-baseline.json"
+
+candidate_commit="$(git -C "$coordinator" rev-parse --verify "${coordinator_commit}:aspnetboilerplate")"
+candidate_branch=dev
+candidate_ref="refs/heads/$candidate_branch"
+git clone --config core.autocrlf=false --config core.eol=lf \
+  --branch "$candidate_branch" --single-branch \
+  https://github.com/dusdong/aspnetboilerplate.git "$candidate_source"
+
+cd "$candidate_source"
+test "$(git config --get core.autocrlf)" = false
+test "$(git config --get core.eol)" = lf
+test "$(git symbolic-ref HEAD)" = "$candidate_ref"
+test "$(git rev-parse HEAD)" = "$candidate_commit"
+test "$(git rev-parse "$candidate_ref")" = "$candidate_commit"
+test "$(git rev-parse "refs/remotes/origin/$candidate_branch")" = "$candidate_commit"
+test -z "$(git status --porcelain --untracked-files=all)"
+```
+
+正式生产核对的是 `refs/heads/dev` 与协调仓 gitlink 指向的提交。校验失败时，先核对实际分支尖端和协调仓登记。试制可将 `candidate_branch` 设为维护 fork 的试制分支，并将 `candidate_commit` 设为该分支已登记的完整提交，沿用相同核对步骤。可用 `git ls-files --eol -- src` 检查检出换行。发现 `i/lf w/crlf` 时，使用上述配置重新克隆到新目录。
+
+在候选检出根目录执行。先生产五核心，供单目标消费者启动。第二步继续使用同一个输出目录，用五份已核对的核心实包按顺序制取六个配套模块。
+
+```sh
+python3 -B nupkg/pack-next-major.py core \
+  --commit "$candidate_commit" --branch "$candidate_ref" \
+  --mapping "$candidate_mapping" --output "$candidate_output"
+
+python3 -B nupkg/pack-next-major.py modules \
+  --commit "$candidate_commit" --branch "$candidate_ref" \
+  --mapping "$candidate_mapping" --output "$candidate_output"
+```
+
+五核心结束后，`feed/` 含主包，`symbols/` 含符号包，`core-nupkg.sha256` 可从 `feed/` 运行 `shasum -a 256 -c`。完成配套模块后，`nupkg.sha256` 覆盖全部十一件。`core/` 和 `modules/` 记录各自还原、构建、制包、资源、包成员、PDB 和源文件核对结果。重新尝试时使用新的输出目录。
+
+制包通过显式 MSBuild 属性和后置导入将源码项目引用换为精确候选包。每包先用独立缓存还原并核对包源、精确版本、包字节和编译及运行资产，然后使用该还原结果构建。除十一件框架候选外，独立引擎、Collection 和第三方包从 nuget.org 还原。普通构建仍按原项目与程序集身份运行。
+
+## 符号配对和源码取件
+
+显式制包启用 Roslyn 确定性源根映射。Git 源码使用 `/_/`，中间产物中的源码使用 `/_generated/<程序集>/`。现有 ConfigureAwait.Fody 编织保留。Fody 6.9.3 使用实际符号文件重写 CodeView，默认 `obj` 目录也会生成绝对路径。新线编译在编织完成后、复制输出和归档前核对 Portable PDB ID 和 PE 校验和，并将已确认指向本次中间 PDB 的 CodeView 路径写为文件名。这个步骤仅接受当前编译的未签名中间产物，保留 CodeView ID、PDB 和其他 DLL 数据。任一条件不符时制包失败。不同绝对根的试制得到相同的 PDB、文档摘要和调试标识。Fody 的 PE 布局和归档时间仍可能影响整件字节，使用同批清单核对摘要。
+
+制包检查按 Portable PDB 文档表逐行对账。嵌入与生成记录从 PDB 解压并按文档声明的算法复算。生成记录必须附带可校验的嵌入内容。其余记录须由包内 Source Link 指到维护 fork 的生产 SHA 和对应仓内路径，并与该提交的 Git blob 比较。各阶段 `staging/<程序集>/inspect.json` 记录逻辑路径、行号、算法、摘要及核对结果。
+
+接收者将 `verify-next-major-symbols.py`、`next_major_symbols.py`、`inspect-next-major.cs` 复制到独立目录，准备 .NET 10 SDK 和 Python 3.11 或以上版本。依据另行取得的批次清单确认输入摘要，再从独立目录运行以下命令。
+
+```sh
+python3 -B ./verify-next-major-symbols.py \
+  --commit "$candidate_commit" --feed "$candidate_output/feed" \
+  --symbols "$candidate_output/symbols" --output "$verification_report" \
+  --work "$verification_work" --jobs 8 --timeout 20
+```
+
+核验器重读十一份主包、符号包、DLL 和 Portable PDB。它按文档实际映射解析出的固定 HTTPS URL 请求文件，并记录逐包归档及成员摘要、文档总数、来源类别和每项结果。校验全部通过时退出 0。归档或配对问题保留在逐包 `issues`。已验证的嵌入与生成记录直接计入 `verified`。远端内容摘要不符计入 `failed`。服务错误、重定向或连接中断计入 `pending`，阻止退出 0。路径诊断使用包成员、逻辑路径或文档行号。
+
+中断后使用相同参数和工作目录续核。工具按批次、URL、算法及摘要复用已经由 HTTPS 下载并核实的响应，复用时重新校验字节。工作目录保留下载证据，独立复验使用新的工作目录。诊断报告中的 `https` 表示当次下载，`httpsCache` 表示本工作目录内的前次验收响应。
+
+可用 `python3 -B -m unittest discover -s nupkg/tests -p test_next_major_symbols.py -v` 运行制包符号回归。
+
+## 映射消费验证
+
+完整十一包核对后，从协调仓取固定模板 Git 对象与现有 `validation/automapper` 程序，使用新缓存对实包执行映射验收。该消费者从同一候选源还原适配器及 Module Zero 配套包，从 nuget.org 还原锁定的独立引擎、Collection 和 SQLite Provider。结果保存在 `mapping/business.json`、`mapping/consumed.json` 及本次命令日志。
+
+```sh
+python3 -B nupkg/pack-next-major.py mapping \
+  --commit "$candidate_commit" --branch "$candidate_ref" \
+  --mapping "$candidate_mapping" --output "$candidate_output" \
+  --consumer-repo "$coordinator"
+```
