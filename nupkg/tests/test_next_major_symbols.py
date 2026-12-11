@@ -10,7 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.error import URLError
 from xml.sax.saxutils import escape
 
@@ -190,6 +190,20 @@ class DownloadCases(unittest.TestCase):
             with patch.object(verify_symbols, "fetch_url", return_value=b"other"):
                 result = verify_symbols.verify_download(identity, Path(temp), 1)
             self.assertEqual(result, {"status": "mismatch", "reason": "http.digest"})
+            self.assertEqual(list(Path(temp).iterdir()), [])
+
+    def test_short_http_response_is_pending_even_if_its_bytes_match(self):
+        url = RAW + "src/Source.cs"
+        data = b"partial"
+        response = MagicMock()
+        response.status = 200
+        response.geturl.return_value = url
+        response.headers = {"Content-Length": str(len(data) + 1)}
+        response.read.return_value = data
+        with TemporaryDirectory() as temp, patch.object(verify_symbols, "build_opener") as opener:
+            opener.return_value.open.return_value.__enter__.return_value = response
+            result = verify_symbols.verify_download((url, "sha256", sha256(data).hexdigest()), Path(temp), 1)
+            self.assertEqual(result, {"status": "pending", "reason": "http.interrupted"})
             self.assertEqual(list(Path(temp).iterdir()), [])
 
     def test_interrupted_download_retries_only_missing_unique_url(self):

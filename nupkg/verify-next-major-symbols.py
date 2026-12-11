@@ -4,7 +4,7 @@ import argparse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from hashlib import new as source_hash, sha256
-from http.client import HTTPException
+from http.client import HTTPException, IncompleteRead
 import json
 import os
 from pathlib import Path
@@ -97,9 +97,17 @@ def fetch_url(url, timeout):
     with build_opener(NoRedirect()).open(request, timeout=timeout) as response:
         if response.status != 200 or response.geturl() != url:
             raise ValueError("http.response")
+        length = response.headers.get("Content-Length", "")
+        declared = None
+        if not response.headers.get("Transfer-Encoding") and length.isascii() and length.isdecimal():
+            declared = int(length)
+            if declared > MAX_SOURCE_BYTES:
+                raise ValueError("http.size")
         data = response.read(MAX_SOURCE_BYTES + 1)
         if len(data) > MAX_SOURCE_BYTES:
             raise ValueError("http.size")
+        if declared is not None and len(data) < declared:
+            raise IncompleteRead(data, declared - len(data))
         return data
 
 
