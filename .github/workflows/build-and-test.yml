@@ -30,7 +30,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/next-dotnet
         with:
-          dotnet-version: '10.0.404'
+          dotnet-version: '10.0.405'
           architecture: x64
           skip-lts-prepass: true
 
@@ -46,13 +46,13 @@ jobs:
           dotnet --info | Tee-Object -FilePath evidence/input.log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $sdk = dotnet --version
-          if ($LASTEXITCODE -ne 0 -or $sdk -ne '10.0.404') { throw "实际 SDK 为 $sdk" }
+          if ($LASTEXITCODE -ne 0 -or $sdk -ne '10.0.405') { throw "实际 SDK 为 $sdk" }
           $runtimes = dotnet --list-runtimes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $runtimes | Tee-Object -FilePath evidence/input.log -Append
           foreach ($framework in 'Microsoft.NETCore.App', 'Microsoft.AspNetCore.App') {
-            if (-not ($runtimes -like "$framework 10.0.15 *")) {
-              throw "缺少共享运行时 $framework 10.0.15"
+            if (-not ($runtimes -like "$framework 10.0.16 *")) {
+              throw "缺少共享运行时 $framework 10.0.16"
             }
           }
 

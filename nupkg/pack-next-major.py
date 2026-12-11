@@ -16,6 +16,8 @@ from next_major_symbols import (CORE, MODULES, REPOSITORY, TFM, VERSION, documen
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = "https://api.nuget.org/v3/index.json"
+SDK = "10.0.405"
+RUNTIME = "10.0.16"
 PROPERTIES = ("PackageId", "PackageVersion", "AssemblyName", "RootNamespace", "TargetFramework", "TargetFrameworks",
               "TargetPath", "ProjectAssetsFile", "RepositoryCommit", "RepositoryUrl",
               "GeneratePackageOnBuild", "IncludeSymbols", "SymbolPackageFormat", "Version")
@@ -129,10 +131,12 @@ class Pack:
         branch = self.options.branch
         require(branch.startswith("refs/heads/"), "须用完整 refs/heads/ 分支登记源码")
         require(git("rev-parse", branch) == self.commit, "登记分支未指向该候选提交")
+        sdk = self.run("sdk", "--version").decode().strip()
+        require(sdk == SDK, f"制包 SDK 应为 {SDK}，实际为 {sdk}")
         self.proof = {
             "commit": self.commit, "tree": git("rev-parse", "HEAD^{tree}"), "repository": REPOSITORY,
             "branch": branch, "version": VERSION, "tfm": TFM, "mappingSha256": digest(self.options.mapping),
-            "sdk": self.run("sdk", "--version").decode().strip(),
+            "sdk": sdk,
             "coreBaselineSha256": digest(self.options.mapping.with_name("core-baseline.json")),
             "inputs": {path: digest(ROOT / path) for path in ("global.json", "nupkg/pack-next-major.py",
                        "nupkg/next-major-candidate.targets", "nupkg/README.next-major-package.md",
@@ -224,6 +228,9 @@ class Pack:
                 deps = {item.attrib["id"]: item.attrib["version"] for item in groups[0]}
                 require(len(deps) == len(groups[0]) and {k: v for k, v in deps.items() if framework_id(k)} == expected,
                         f"{archive.filename}: 框架与映射依赖边不符 {deps}")
+                if name == "Abp.AspNetCore":
+                    require(deps.get("Microsoft.AspNetCore.Mvc.NewtonsoftJson") == "10.0.16",
+                            f"{archive.filename}: NewtonsoftJson 下限应为 10.0.16")
                 if dependencies is None:
                     dependencies = deps
                 require(dependencies == deps, f"{archive.filename}: 符号包依赖与主包不符")
@@ -353,7 +360,8 @@ class Pack:
                 destination = template_dir / f"{name}.cs"
                 destination.write_bytes(original)
                 inputs[relative] = digest(destination)
-        write(self.root / "probe-inputs.json", {"consumerFiles": inputs, "templateCommit": template, "sqlite": "10.0.15"})
+        write(self.root / "probe-inputs.json", {"consumerFiles": inputs, "templateCommit": template,
+              "sqlite": "10.0.15", "runtime": RUNTIME})
         project = project_root / "AutoMapperProbe.csproj"
         properties = (f"-p:TargetFramework={TFM}", "-p:Configuration=Release", "-p:AdapterPackage=Du.Abp.AutoMapper",
                       f"-p:AdapterVersion={VERSION}", "-p:ZeroPackage=Du.Abp.ZeroCore", f"-p:ZeroVersion={VERSION}",
@@ -365,7 +373,8 @@ class Pack:
         self.run("mapping-build", "build", project, *properties, "--no-restore", "--disable-build-servers")
         output = project_root / "bin" / "Release" / TFM
         report_path = self.root / "business.json"
-        self.run("mapping-run", output / "AutoMapperProbe.dll", report_path, project_root / "projection-columns.json")
+        self.run("mapping-run", "exec", "--fx-version", RUNTIME, output / "AutoMapperProbe.dll", report_path,
+                 project_root / "projection-columns.json")
         report = read(report_path)
         require(report["configuration"]["bootstrapped"] and
                 report["configuration"]["mapper"] == "Abp.AutoMapper.AutoMapperObjectMapper" and
