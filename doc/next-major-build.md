@@ -42,3 +42,9 @@ dotnet build $project -c Release --no-restore -p:GeneratePackageOnBuild=false
 ```
 
 [Windows 工作流](../.github/workflows/build-and-test.yml) 直接求值五个核心的目标和输出路径，保存实际 `net10.0` DLL 摘要。独立的 `Abp.Web.Resources` 保留原目标，由还原提供引用包。普通源码仍使用 `Abp` / `Abp.*` 身份。生成 `Du.*` 维护包时使用[候选制包入口](../nupkg/README.next-major.md)。复跑 10.5.x 双目标发行线时，从相应历史提交单独检出，使用该提交的 SDK、运行时、构建与制包说明。
+
+## Windows x64 的 PR 回读
+
+向维护仓库的 `dev` 分支提交包含工作流匹配路径的 PR。下载该次作业的 `windows-release-<attempt>` 工件，检查 `input.log` 的 PR 头、实际检出 SHA、树、运行号、尝试号及 `Windows/X64`。PR 检出的合并测试提交可与分支头不同。用 `git rev-parse '<提交>^{tree}'` 对照被测树和实际合入树，有差异时先复验受影响部分。制包始终绑定最终生产提交。
+
+核对 `restore.log`、`build.log`、`test.log` 和作业各步骤退出状态。按 `assemblies.log` 核实五份核心 DLL 的项目、目标及 SHA-256。逐项目对照 TRX 中的实际用例和跳过原因，记录零用例项目及差异。重跑时按尝试号保留各次结果，避免把旧工件算进新一次运行。
