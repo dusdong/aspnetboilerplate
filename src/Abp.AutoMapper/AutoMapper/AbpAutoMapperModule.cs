@@ -44,7 +44,11 @@ public class AbpAutoMapperModule : AbpModule
             }
         };
 
+#if ABP_PLASTIC_AUTOMAPPER
+        var config = new MapperConfiguration(configurer, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+#else
         var config = new MapperConfiguration(configurer);
+#endif
         IocManager.IocContainer.Register(
             Component.For<IConfigurationProvider>().Instance(config).LifestyleSingleton()
         );

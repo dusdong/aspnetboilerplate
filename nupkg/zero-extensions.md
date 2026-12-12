@@ -1,0 +1,50 @@
+# Zero 维护线的五项扩展
+
+本入口从经典仓和一个固定的私有 Git 对象制备五个本地 `net10.0` 包。只需要能读取该对象的 AbpCore 克隆。不会检出其他分支，也不依赖模板、Utilities 或产品工作树。原 AbpCore 的十二项入口及原有默认版本保持不变。
+
+## 依赖与来源
+
+表中按构建顺序排列。五项之间均使用本批精确版本。包 ID 去掉 `Du.` 即为 DLL 的基本名称，产品适配器例外。
+
+| 包 | 程序集 | 源码与直接框架依赖 |
+| --- | --- | --- |
+| `Du.Abp.Plastic.AutoMapper` | `Abp.AutoMapper.dll` | [产品项目](../src/Abp.Plastic.AutoMapper/Abp.Plastic.AutoMapper.csproj)链接经典适配器源文件，使用 `Du.Abp [10.5.4]`、AutoMapper 16.2.0 和 Collection 13.0.0。[来源与许可](../src/Abp.Plastic.AutoMapper/UPSTREAM.md) |
+| `Du.Abp.Extension` | `Abp.Extension.dll` | AbpCore `5ebc829677101c51bbac55f7b17aa5a957d00017` 的 `Abp.Extension` 和 `eng/FrameworkExtensionCandidate.props`。使用产品适配器和 `Du.Abp.Zero.Common [10.5.4]` |
+| `Du.Abp.Web.Extension` | `Abp.Web.Extension.dll` | [Web 扩展](../src/Abp.Web.Extension/Abp.Web.Extension.csproj)，依赖 Extension 和 `Du.Abp.AspNetCore [10.5.4]` |
+| `Du.Abp.SqlSugar` | `Abp.SqlSugar.dll` | [SqlSugar](../src/Abp.SqlSugar/Abp.SqlSugar.csproj)，依赖 Extension 和 `Du.Abp [10.5.4]` |
+| `Du.Abp.Infrastructure` | `Abp.Infrastructure.dll` | [Infrastructure](../src/Abp.Infrastructure/Abp.Infrastructure.csproj)，依赖 Extension、SqlSugar、`Du.Abp.AspNetCore [10.5.4]` 和 `Du.Abp.EntityFrameworkCore [10.5.1]` |
+
+公共映射适配器继续使用原构造器。只有产品项目选择带日志工厂的构造器。两者提供同名程序集，一个宿主只加载其中一组。产品包的使用者应核对其所选引擎的使用条件。
+
+`Abp.Extension` 保留在原私有生产仓。`CommonHelper` 的第三方来源和公开交接条件尚未解决。`ISettingsHelper` 和 [SettingService](../src/Abp.Infrastructure/Infrastructure/Settings/SettingService.cs) 依赖其类型转换、列表和枚举行为，不能直接删除。原包及依赖它的三个扩展目前使用本地源。现有公开框架包、公共 14.x 适配器和经典项目的默认构建不需要私有包。
+
+## 重建
+
+从经典仓根目录运行，使用支持提取过滤器的 Python 3 和本仓 `global.json` 所列 SDK。`abpcore` 指向本地私仓，`run` 指向本次专用的私有目录，`version` 是本批未使用的预发行版本。生产目录需为新路径，五包、模板和另行选装的工具共用同一批号。保留原件，重建请选新路径和新批号。
+
+```sh
+umask 077
+mkdir -p "$run/tmp" "$run/feed"
+export TMPDIR="$run/tmp"
+python3 -B nupkg/pack-zero-extensions.py --abpcore "$abpcore" \
+  --artifacts "$run/framework" --output "$run/feed" --version "$version" --test
+python3 -B nupkg/pack-zero-integrations.py --output "$run/feed"
+```
+
+第一条脚本在生产目录复制所需的经典源码和构建属性，从私仓用 Git 归档提取所需文件。选择干净的经典提交，工作树覆盖会反映在 `receipt.json` 的输入 SHA-256 中。生产和消费分别使用独立包缓存，五个候选 ID 只从新建本地目录解析。其余包使用 nuget.org。候选生产验证包 ID、实际依赖、原 DLL 和构建输出。输出目录中若有同名不同内容的文件，将报错并保留原件。
+
+`--test` 在写入目标包源前执行以下验证。
+
+- [FrameworkExtensions.PackageConsumer](../test/FrameworkExtensions.PackageConsumer/Program.cs) 仅引用 Web.Extension 与 Infrastructure 两个顶层包，验证 SqlSugar 事务、写入、超时、回滚、内嵌资源、日期绑定与异常 JSON。对照还原图、包源、五个归档与消费目录的 DLL。
+- [Zero.Settings.PackageConsumer](../test/Zero.Settings.PackageConsumer/Program.cs) 使用内存 SQLite 和真实 SettingService，在法语区域写入，在英语区域读回。覆盖三类列表、枚举、缺失值、无效输入、JSON 对象与持久化更新。
+- 从同一私有对象提取 `Abp.AutoMapper.Compatibility.Tests`、`Abp.Extension.Hangfire.Tests`，仅对本次导出把工程引用换成五包中的精确引用，在 .NET 10 上复跑原测试，结果见 `results/*.trx`。
+
+第二条脚本使用 `4ee958b9747dbff17030aa470a15750d5b513d2c` 的八个集成工程，保留 `0.1.0-preview.2` 和原 `net9.0` 资产。两条命令只写本地目录。校验完成前不要将本地包当作公开发行。
+
+## 2026-12-12 本机验收
+
+输入为经典仓 `adc9e9597e375ddfaa955cc31de334c441b522b4` 及本次产品项目、构造器选择和测试覆盖。原始五工程对照为 AbpCore `8b8cef1ba7cbb37f6e648e1d95be82a0a435cad1`。从独立 Git 归档取件，未使用并行的 10.6 预发布改动、原产品检出或原产品包缓存。环境为 macOS ARM64、SDK 10.0.405、运行时 10.0.16。
+
+- 首批 `0.2.0-preview.zero1` 的五包和八个集成包均通过归档核对。五包消费者从独立空缓存还原 97 个包，无源码引用、Utilities 或模板依赖。回执 `framework/receipt.json` 关联首次构建输入、包和 DLL 的摘要，重建产物另存。原五工程与五包分别通过两种消费者验证。
+- 原五工程与包中相应 DLL 的 ApiCompat 10.0.100 严格比较（含参数名）均未报中断性差异。SqlSugar 和 Infrastructure 两侧均有 Oracle 可选引用解析警告，实际数据库验证限 SQLite。公共适配器源码测试通过 16/16，产品适配测试 2/2，Hangfire 回归 9/9。
+- 协调仓 `validation/automapper` 使用固定免费模板 `2e9536872673a7ff1986a19e798c51684d16afe5` 的五个用户及角色源文件。分别以 `Du.Abp.AutoMapper 10.5.4`（公共 14.0.1 / 11.0.1）和本批产品适配器（16.2.0 / 13.0.0）配合 `Du.Abp.ZeroCore 10.5.4`、EF SQLite 10.0.15。两侧均通过模块启动、已有用户更新、按键集合增删改和 SQLite 查询取列及物化验证。探针副本需把工程的默认目标明确改为 `net10.0`，仅在构建命令中传入目标会使还原仍按 net9.0 报 NU1202。

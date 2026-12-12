@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageId>Du.Abp.Plastic.AutoMapper</PackageId>
+    <PackageVersion>0.2.0-preview.2</PackageVersion>
+    <AssemblyName>Abp.AutoMapper</AssemblyName>
+    <RootNamespace>Abp</RootNamespace>
+    <AssemblyVersion>10.5.1.0</AssemblyVersion>
+    <FileVersion>10.5.1.0</FileVersion>
+    <DefineConstants>$(DefineConstants);ABP_PLASTIC_AUTOMAPPER</DefineConstants>
+    <Description>面向 AutoMapper 16 和 Collection 13 的经典 ABP 映射适配器。</Description>
+    <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Abp.AutoMapper/AutoMapper/**/*.cs" LinkBase="AutoMapper" />
+    <None Include="../../LICENSE.md" Pack="true" PackagePath="/" />
+    <None Update="UPSTREAM.md" Pack="true" PackagePath="/" />
+    <PackageReference Include="Du.Abp" Version="[10.5.4]" />
+    <PackageReference Include="AutoMapper" Version="[16.2.0]" />
+    <PackageReference Include="AutoMapper.Collection" Version="[13.0.0]" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+  </ItemGroup>
+</Project>
