@@ -4,6 +4,7 @@ using System.Data;
 using System.Data.Common;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Abp.Dapper_Extensions;
 using Abp.Dapper_Extensions.Predicate;
@@ -18,7 +19,8 @@ using Dapper;
 
 namespace Abp.Dapper.Repositories
 {
-    public class DapperRepositoryBase<TEntity, TPrimaryKey> : AbpDapperRepositoryBase<TEntity, TPrimaryKey>
+    public class DapperRepositoryBase<TEntity, TPrimaryKey> : AbpDapperRepositoryBase<TEntity, TPrimaryKey>,
+        IDapperRepository<TEntity, TPrimaryKey>
         where TEntity : class, IEntity<TPrimaryKey>
     {
         private readonly IActiveTransactionProvider _activeTransactionProvider;
@@ -143,11 +145,34 @@ namespace Abp.Dapper.Repositories
             return GetConnection().Execute(query, parameters, GetActiveTransaction(), Timeout, commandType);
         }
 
-        public override async Task<int> ExecuteAsync(string query, object parameters = null, CommandType? commandType = null)
+        /// <inheritdoc />
+        public virtual int Execute(string query, object parameters, CommandType? commandType, int? commandTimeout)
         {
+            return GetConnection().Execute(query, parameters, GetActiveTransaction(), commandTimeout, commandType);
+        }
+
+        public override Task<int> ExecuteAsync(string query, object parameters = null, CommandType? commandType = null)
+        {
+            return ExecuteAsync(query, parameters, commandType, CancellationToken.None);
+        }
+
+        /// <inheritdoc />
+        public override Task<int> ExecuteAsync(string query, object parameters, CommandType? commandType,
+            CancellationToken cancellationToken)
+        {
+            return ExecuteAsync(query, parameters, commandType, null, cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public virtual async Task<int> ExecuteAsync(string query, object parameters, CommandType? commandType,
+            int? commandTimeout, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             var connection = await GetConnectionAsync();
             var activeTransaction = await GetActiveTransactionAsync();
-            return await connection.ExecuteAsync(query, parameters, activeTransaction, Timeout, commandType);
+            var command = new CommandDefinition(query, parameters, activeTransaction, commandTimeout ?? Timeout, commandType,
+                cancellationToken: cancellationToken);
+            return await connection.ExecuteAsync(command);
         }
 
         public override IEnumerable<TEntity> GetAllPaged(Expression<Func<TEntity, bool>> predicate, int pageNumber,
@@ -210,6 +235,21 @@ namespace Abp.Dapper.Repositories
         public override void Insert(TEntity entity)
         {
             InsertAndGetId(entity);
+        }
+
+        /// <inheritdoc />
+        public virtual void Insert(TEntity entity, bool setIdentityInsertOn)
+        {
+            if (!setIdentityInsertOn)
+            {
+                Insert(entity);
+                return;
+            }
+
+            EntityChangeEventHelper.TriggerEntityCreatingEvent(entity);
+            DapperActionFilterExecuter.ExecuteCreationAuditFilter<TEntity, TPrimaryKey>(entity);
+            GetConnection().InsertWithIdentity(entity, GetActiveTransaction(), Timeout);
+            EntityChangeEventHelper.TriggerEntityCreatedEventOnUowCompleted(entity);
         }
 
         public override void Update(TEntity entity)

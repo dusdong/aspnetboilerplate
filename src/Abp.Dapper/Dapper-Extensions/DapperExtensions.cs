@@ -7,6 +7,7 @@ using System.Reflection;
 using Abp.Dapper_Extensions.Mapper;
 using Abp.Dapper_Extensions.Predicate;
 using Abp.Dapper_Extensions.Sql;
+using global::Dapper;
 
 namespace Abp.Dapper_Extensions
 {
@@ -164,6 +165,50 @@ namespace Abp.Dapper_Extensions
         public static dynamic Insert<T>(this IDbConnection connection, T entity, IDbTransaction transaction = null, int? commandTimeout = null)
         {
             return Instance.Insert(connection, entity, transaction, commandTimeout);
+        }
+
+        internal static void InsertWithIdentity<T>(this IDbConnection connection, T entity, IDbTransaction transaction, int? commandTimeout)
+        {
+            var generator = Instance.SqlGenerator;
+            var map = generator.Configuration.GetMap<T>();
+            var insert = generator.InsertWithIdentity(map, out var columns);
+            var table = generator.GetTableName(map);
+            var parameters = new DynamicParameters();
+            foreach (var column in columns)
+            {
+                var member = column.Property;
+                parameters.Add(column.SimpleAlias, member.GetValue(entity), member.DbType, member.DbDirection,
+                    member.DbSize, member.DbPrecision, member.DbScale);
+            }
+
+            // IDENTITY_INSERT 是连接级状态。三条命令使用同一连接、事务及调用方超时。
+            bool openedHere = connection.State == ConnectionState.Closed;
+            if (openedHere)
+            {
+                connection.Open();
+            }
+            try
+            {
+                connection.Execute($"SET IDENTITY_INSERT {table} ON", transaction: transaction, commandTimeout: commandTimeout);
+                try
+                {
+                    connection.Execute(insert, parameters, transaction, commandTimeout);
+                }
+                finally
+                {
+                    if (connection.State == ConnectionState.Open)
+                    {
+                        connection.Execute($"SET IDENTITY_INSERT {table} OFF", transaction: transaction, commandTimeout: commandTimeout);
+                    }
+                }
+            }
+            finally
+            {
+                if (openedHere)
+                {
+                    connection.Close();
+                }
+            }
         }
 
         /// <summary>

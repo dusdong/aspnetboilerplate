@@ -21,6 +21,10 @@ public interface ISqlGenerator
     string Count(IClassMapper classMap, IPredicate predicate, IDictionary<string, object> parameters, IList<IReferenceMap> includedProperties = null);
 
     string Insert(IClassMapper classMap);
+    string InsertWithIdentity(IClassMapper classMap, out IReadOnlyList<IColumn> columns)
+    {
+        throw new NotSupportedException("当前 SQL 生成器未实现显式标识列插入。");
+    }
     string Update(IClassMapper classMap, IPredicate predicate, IDictionary<string, object> parameters, bool ignoreAllKeyProperties, IList<IProjection> colsToUpdate);
     string Delete(IClassMapper classMap, IPredicate predicate, IDictionary<string, object> parameters);
 
@@ -209,6 +213,21 @@ public class SqlGeneratorImpl : ISqlGenerator
 
     public virtual string Insert(IClassMapper classMap)
     {
+        return BuildInsert(classMap, false, out _);
+    }
+
+    public virtual string InsertWithIdentity(IClassMapper classMap, out IReadOnlyList<IColumn> columns)
+    {
+        if (Configuration.Dialect is not SqlServerDialect)
+        {
+            throw new NotSupportedException("显式标识列插入需要 SQL Server 方言。");
+        }
+
+        return BuildInsert(classMap, true, out columns);
+    }
+
+    private string BuildInsert(IClassMapper classMap, bool includeIdentity, out IReadOnlyList<IColumn> columns)
+    {
         MapTables(classMap);
 
         var i = 0;
@@ -224,19 +243,16 @@ public class SqlGeneratorImpl : ISqlGenerator
             Table = c.Table
         }).ToList<IColumn>();
 
-        var parameters = AllColumns
-            .Where(p => !(p.Property.Ignored || p.Property.IsReadOnly || p.Property.KeyType == KeyType.Identity || p.Property.KeyType == KeyType.TriggerIdentity))
-            .Select(col => col.SimpleAlias)
-            .ToList();
+        columns = AllColumns.Where(column => !column.Property.Ignored && !column.Property.IsReadOnly &&
+            column.Property.KeyType != KeyType.TriggerIdentity && (includeIdentity || column.Property.KeyType != KeyType.Identity)).ToList();
 
-        if (parameters.Count == 0)
+        if (columns.Count == 0)
         {
             throw new ArgumentException("No columns were mapped.");
         }
 
-        var columnNames = AllColumns
-            .Where(p => !(p.Property.Ignored || p.Property.IsReadOnly || p.Property.KeyType == KeyType.Identity || p.Property.KeyType == KeyType.TriggerIdentity))
-            .Select(p => GetColumnName(p, false, false)).ToList();
+        var columnNames = columns.Select(column => GetColumnName(column, false, false));
+        var parameters = columns.Select(column => column.SimpleAlias);
 
         var sql = $"INSERT INTO {GetTableName(classMap)} ({columnNames.AppendStrings()}) VALUES ({parameters.AppendStrings()})";
 

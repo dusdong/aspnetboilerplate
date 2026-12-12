@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ExtensionVersion Condition="'$(ExtensionVersion)' == ''">0.1.0-preview.2</ExtensionVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Du.Abp.Web.Extension" Version="[$(ExtensionVersion)]" />
+    <PackageReference Include="Du.Abp.Infrastructure" Version="[$(ExtensionVersion)]" />
+  </ItemGroup>
+</Project>

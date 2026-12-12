@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Abp.SqlSugar</AssemblyName>
+    <RootNamespace>Abp.SqlSugar</RootNamespace>
+    <PackageId>Du.Abp.SqlSugar</PackageId>
+    <PackageVersion>0.1.0-preview.2</PackageVersion>
+    <Description>经典 ASP.NET Boilerplate 的 SqlSugar 仓储与工作单元集成。</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Du.Abp" Version="[10.5.4]" />
+    <PackageReference Include="Du.Abp.Extension" Version="[0.1.0-preview.2]" />
+    <PackageReference Include="SqlSugarCore" Version="5.1.4.214" />
+    <None Update="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+  <Import Project="../../nupkg/plastic-framework-extension.props" Condition="'$(PlasticFrameworkCandidate)' == 'true'" />
+</Project>

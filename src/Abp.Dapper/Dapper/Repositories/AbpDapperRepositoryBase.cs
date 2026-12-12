@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Data;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Abp.Domain.Entities;
 using Abp.MultiTenancy;
@@ -62,6 +64,23 @@ namespace Abp.Dapper.Repositories
         public virtual Task<int> ExecuteAsync(string query, object parameters = null, CommandType? commandType = null)
         {
             return Task.FromResult(Execute(query, parameters, commandType));
+        }
+
+        /// <inheritdoc />
+        public virtual Task<int> ExecuteAsync(string query, object parameters, CommandType? commandType,
+            CancellationToken cancellationToken)
+        {
+            return cancellationToken.IsCancellationRequested
+                ? Task.FromCanceled<int>(cancellationToken)
+                : ExecuteAsync(query, parameters, commandType);
+        }
+
+        /// <inheritdoc />
+        [OverloadResolutionPriority(-1)]
+        public virtual Task<int> ExecuteAsync(string query, object parameters, CommandType? commandType, int? commandTimeout)
+        {
+            return ((IDapperRepository<TEntity, TPrimaryKey>)this)
+                .ExecuteAsync(query, parameters, commandType, commandTimeout, CancellationToken.None);
         }
 
         public abstract IEnumerable<TEntity> GetAll(Expression<Func<TEntity, bool>> predicate);

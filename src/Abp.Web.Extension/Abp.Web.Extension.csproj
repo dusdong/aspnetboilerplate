@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Abp.Web.Extension</AssemblyName>
+    <RootNamespace>Abp</RootNamespace>
+    <PackageId>Du.Abp.Web.Extension</PackageId>
+    <PackageVersion>0.1.0-preview.2</PackageVersion>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>经典 ASP.NET Boilerplate 的路由约定、日期绑定及控制器扩展。</Description>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="/" />
+    <PackageReference Include="Du.Abp.AspNetCore" Version="[10.5.4]" />
+    <PackageReference Include="Du.Abp.Extension" Version="[0.1.0-preview.2]" />
+  </ItemGroup>
+  <Import Project="../../nupkg/plastic-framework-extension.props" Condition="'$(PlasticFrameworkCandidate)' == 'true'" />
+</Project>

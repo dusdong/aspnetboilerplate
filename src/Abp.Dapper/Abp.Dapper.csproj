@@ -16,8 +16,17 @@
     <Description>Abp.Dapper</Description>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(DuDapperCandidate)' == 'true'">
+    <PackageId>Du.Abp.Dapper</PackageId>
+    <PackageVersion>0.1.0-preview.2</PackageVersion>
+    <PackageProjectUrl>https://github.com/dusdong/du.aspnetboilerplate</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/dusdong/aspnetboilerplate</RepositoryUrl>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  </PropertyGroup>
+
   <ItemGroup>
-    <ProjectReference Include="..\Abp\Abp.csproj" />
+    <ProjectReference Include="..\Abp\Abp.csproj" Condition="'$(DuDapperCandidate)' != 'true'" />
+    <PackageReference Include="Du.Abp" Version="[10.5.4]" Condition="'$(DuDapperCandidate)' == 'true'" />
     <PackageReference Include="Dapper" Version="2.1.79" />
     <PackageReference Include="System.Data.Common" Version="4.3.0" />
     <PackageReference Include="System.Text.RegularExpressions" Version="4.3.1" />

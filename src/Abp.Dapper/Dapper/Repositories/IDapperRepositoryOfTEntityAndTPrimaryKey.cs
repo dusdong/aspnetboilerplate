@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Data;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Abp.Domain.Entities;
@@ -237,12 +239,59 @@ namespace Abp.Dapper.Repositories
         int Execute([NotNull] string query, [CanBeNull] object parameters = null, CommandType? commandType = null);
 
         /// <summary>
+        /// 执行指定命令并将超时交给数据库驱动。自定义仓储可覆写以支持显式超时。
+        /// </summary>
+        int Execute([NotNull] string query, [CanBeNull] object parameters, CommandType? commandType, int? commandTimeout)
+        {
+            if (commandTimeout.HasValue)
+            {
+                throw new NotSupportedException("当前仓储未实现按命令设置超时。");
+            }
+
+            return Execute(query, parameters, commandType);
+        }
+
+        /// <summary>
         ///     Executes as async the given query text
         /// </summary>
         /// <param name="query"></param>
         /// <param name="parameters"></param>
         /// <param name="commandType">Command type.</param>
         Task<int> ExecuteAsync([NotNull] string query, [CanBeNull] object parameters = null, CommandType? commandType = null);
+
+        /// <summary>
+        /// 异步执行 SQL。框架仓储向数据库命令传递令牌，已有自定义实现默认在调用前响应取消。
+        /// </summary>
+        Task<int> ExecuteAsync([NotNull] string query, [CanBeNull] object parameters, CommandType? commandType,
+            CancellationToken cancellationToken)
+        {
+            return cancellationToken.IsCancellationRequested
+                ? Task.FromCanceled<int>(cancellationToken)
+                : ExecuteAsync(query, parameters, commandType);
+        }
+
+        /// <summary>
+        /// 使用显式命令超时执行 SQL。四个实参均为必填，未指定类型的 default 保留原取消重载的解析。
+        /// </summary>
+        [OverloadResolutionPriority(-1)]
+        Task<int> ExecuteAsync([NotNull] string query, [CanBeNull] object parameters, CommandType? commandType, int? commandTimeout)
+        {
+            return ExecuteAsync(query, parameters, commandType, commandTimeout, CancellationToken.None);
+        }
+
+        /// <summary>
+        /// 异步执行 SQL，并使用调用方指定的超时和取消令牌。
+        /// </summary>
+        Task<int> ExecuteAsync([NotNull] string query, [CanBeNull] object parameters, CommandType? commandType,
+            int? commandTimeout, CancellationToken cancellationToken)
+        {
+            if (commandTimeout.HasValue)
+            {
+                throw new NotSupportedException("当前仓储未实现按命令设置异步超时。");
+            }
+
+            return ExecuteAsync(query, parameters, commandType, cancellationToken);
+        }
 
         /// <summary>
         ///     Gets the set.
@@ -297,6 +346,19 @@ namespace Abp.Dapper.Repositories
         /// </summary>
         /// <param name="entity">The entity.</param>
         void Insert([NotNull] TEntity entity);
+
+        /// <summary>
+        /// 插入实体。启用 SQL Server 标识列插入时保留调用方提供的键值。
+        /// </summary>
+        void Insert([NotNull] TEntity entity, bool setIdentityInsertOn)
+        {
+            if (setIdentityInsertOn)
+            {
+                throw new NotSupportedException("当前仓储未实现显式标识列插入。");
+            }
+
+            Insert(entity);
+        }
 
         /// <summary>
         ///     Inserts the and get identifier.

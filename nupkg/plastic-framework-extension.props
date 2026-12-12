@@ -1,0 +1,18 @@
+<Project>
+  <!-- Plastic 使用已验证的 SqlSugar、SQLite 原生驱动和 EF 修订组合。 -->
+  <PropertyGroup>
+    <PackageVersion>0.2.0-preview.2</PackageVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Update="Du.Abp.Extension" Version="[$(PackageVersion)]" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Abp.SqlSugar'">
+    <PackageReference Update="SqlSugarCore" Version="5.1.4.216" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Abp.Infrastructure'">
+    <PackageReference Update="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.10" />
+    <ProjectReference Remove="../Abp.SqlSugar/Abp.SqlSugar.csproj" />
+    <PackageReference Include="Du.Abp.SqlSugar" Version="[$(PackageVersion)]" />
+  </ItemGroup>
+</Project>
