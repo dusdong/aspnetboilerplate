@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <Modules Condition="'$(Modules)' == ''">Both</Modules>
+    <DefineConstants Condition="'$(Modules)' == 'Both' or '$(Modules)' == 'Serilog'">$(DefineConstants);LOGGING</DefineConstants>
+    <DefineConstants Condition="'$(Modules)' == 'Both' or '$(Modules)' == 'OpenTelemetry'">$(DefineConstants);TELEMETRY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Abp.Serilog/Abp.Serilog.csproj"
+                      Condition="'$(Modules)' == 'Both' or '$(Modules)' == 'Serilog'" />
+    <ProjectReference Include="../../src/Abp.OpenTelemetry/Abp.OpenTelemetry.csproj"
+                      Condition="'$(Modules)' == 'Both' or '$(Modules)' == 'OpenTelemetry'" />
+    <PackageReference Include="AspectInjector" Version="2.9.0"
+                      Condition="'$(Modules)' == 'Both' or '$(Modules)' == 'OpenTelemetry'" />
+  </ItemGroup>
+</Project>

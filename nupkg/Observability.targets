@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PackageLicenseFile>TERMS.txt</PackageLicenseFile>
+    <Authors>Du</Authors>
+    <Description>$(AssemblyName) 的 $(ObservabilityLine) 本机验证候选，禁止分发。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)TERMS.txt" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)inputs.json" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

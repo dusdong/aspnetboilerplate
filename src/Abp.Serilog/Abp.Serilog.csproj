@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Abp.Serilog</AssemblyName>
+    <RootNamespace>Abp.Serilog</RootNamespace>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <PackageId>Du.Abp.Serilog</PackageId>
+    <IsPackable>false</IsPackable>
+    <ObservabilityLine Condition="'$(ObservabilityLine)' == ''">Source</ObservabilityLine>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Abp.AspNetCore" Version="[10.5.1]" Condition="'$(ObservabilityLine)' == 'Source'" />
+    <PackageReference Include="Abp.AspNetCore" Version="[10.5.0]" Condition="'$(ObservabilityLine)' == 'Original'" />
+    <PackageReference Include="Du.Abp.AspNetCore" Version="[10.5.4]" Condition="'$(ObservabilityLine)' == 'Du'" />
+    <PackageReference Include="Castle.Core-Serilog" Version="5.2.1" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
+    <PackageReference Include="Serilog" Version="4.4.0" />
+    <PackageReference Include="Serilog.Exceptions" Version="8.4.0" />
+    <PackageReference Include="Serilog.Exceptions.EntityFrameworkCore" Version="8.4.0" />
+    <PackageReference Include="Serilog.Exceptions.MsSqlServer" Version="8.4.0" />
+    <PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
+    <PackageReference Include="Serilog.Settings.Configuration" Version="10.0.1" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageReference Include="Serilog.Sinks.OpenTelemetry" Version="4.2.0" />
+    <PackageReference Include="Serilog.Sinks.PeriodicBatching" Version="5.0.0" />
+    <PackageReference Include="Serilog.Sinks.Seq" Version="9.1.0" />
+  </ItemGroup>
+
+  <Target Name="ValidateObservabilityLine" BeforeTargets="CollectPackageReferences;PrepareForBuild">
+    <Error Condition="'$(ObservabilityLine)' != 'Source' and '$(ObservabilityLine)' != 'Original' and '$(ObservabilityLine)' != 'Du'"
+           Text="ObservabilityLine 只接受 Source、Original 或 Du。" />
+  </Target>
+</Project>

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Abp.OpenTelemetry</AssemblyName>
+    <RootNamespace>Abp.OpenTelemetry</RootNamespace>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <PackageId>Du.Abp.OpenTelemetry</PackageId>
+    <IsPackable>false</IsPackable>
+    <ObservabilityLine Condition="'$(ObservabilityLine)' == ''">Source</ObservabilityLine>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Abp.Serilog/OtlpSettings.cs" Link="OtlpSettings.cs" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Abp" Version="[10.5.1]" Condition="'$(ObservabilityLine)' == 'Source'" />
+    <PackageReference Include="Abp" Version="[10.5.0]" Condition="'$(ObservabilityLine)' == 'Original'" />
+    <PackageReference Include="Du.Abp" Version="[10.5.4]" Condition="'$(ObservabilityLine)' == 'Du'" />
+    <PackageReference Include="AspectInjector" Version="2.9.0" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.17.0" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.17.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.17.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Hangfire" Version="1.17.0-beta.1" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.17.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.SqlClient" Version="1.17.0" />
+  </ItemGroup>
+
+  <Target Name="ValidateObservabilityLine" BeforeTargets="CollectPackageReferences;PrepareForBuild">
+    <Error Condition="'$(ObservabilityLine)' != 'Source' and '$(ObservabilityLine)' != 'Original' and '$(ObservabilityLine)' != 'Du'"
+           Text="ObservabilityLine 只接受 Source、Original 或 Du。" />
+  </Target>
+</Project>

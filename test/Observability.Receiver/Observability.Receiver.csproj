@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Abp.Serilog/Abp.Serilog.csproj" />
+    <ProjectReference Include="../../src/Abp.OpenTelemetry/Abp.OpenTelemetry.csproj" />
+    <PackageReference Include="Hangfire.Core" Version="1.8.24" />
+    <PackageReference Include="Hangfire.InMemory" Version="1.0.0" />
+    <PackageReference Include="AspectInjector" Version="2.9.0" />
+  </ItemGroup>
+</Project>
