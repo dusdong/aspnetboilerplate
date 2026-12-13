@@ -1,15 +1,16 @@
-# .NET 10 新主版本候选制包
+# 10.6.0-preview.1 候选制包
 
-这个入口从同一干净的框架提交生产 `11.0.0-preview.1`。需要 Python 3.11 或以上、仓库 `global.json` 锁定的 .NET SDK `10.0.405`，以及 `.NET` 与 `ASP.NET Core` 共享框架 `10.0.16`。制包使用协调仓归档的 `openspec/changes/archive/2026-12-11-target-next-major-core-net10-only/candidate-mapping.json` 与同目录的 `core-baseline.json`。
+这个入口从同一干净的框架提交生产 `10.6.0-preview.1` 的十一对 `net10.0` 归档。需要 Python 3.11 或以上、仓库 `global.json` 锁定的 .NET SDK `10.0.405`，以及 `.NET` 与 `ASP.NET Core` 共享框架 `10.0.16`。制包使用协调仓 OpenSpec 变更 `align-framework-runtime-version-lines` 的候选映射，以及原归档保管的同目标签后 `core-baseline.json`。历史 `11.0.0-preview.1` 使用该批登记的框架提交、映射和实物独立复算。
 
 制包检出须保留 Git blob 的原字节。Git 状态干净时，`core.autocrlf=true` 仍可能把 LF 转为 CRLF，改变嵌入资源和 PDB 源码摘要。使用下列命令在首次检出前设置换行策略。将 `coordinator` 指向协调仓，将 `coordinator_commit` 设为记录本批框架 gitlink 的完整协调仓提交。为 `candidate_source` 和 `candidate_output` 选择开发卷上两个独立的新绝对路径。
 
 ```sh
 set -eu
 coordinator="$(git -C "$coordinator" rev-parse --show-toplevel)"
-candidate_mapping="$coordinator/openspec/changes/archive/2026-12-11-target-next-major-core-net10-only/candidate-mapping.json"
+candidate_mapping="$coordinator/openspec/changes/align-framework-runtime-version-lines/candidate-mapping.json"
+core_baseline="$coordinator/openspec/changes/archive/2026-12-11-target-next-major-core-net10-only/core-baseline.json"
 test -f "$candidate_mapping"
-test -f "$(dirname "$candidate_mapping")/core-baseline.json"
+test -f "$core_baseline"
 
 candidate_commit="$(git -C "$coordinator" rev-parse --verify "${coordinator_commit}:aspnetboilerplate")"
 candidate_branch=dev
@@ -35,16 +36,20 @@ test -z "$(git status --porcelain --untracked-files=all)"
 ```sh
 python3 -B nupkg/pack-next-major.py core \
   --commit "$candidate_commit" --branch "$candidate_ref" \
-  --mapping "$candidate_mapping" --output "$candidate_output"
+  --mapping "$candidate_mapping" --core-baseline "$core_baseline" --output "$candidate_output"
 
 python3 -B nupkg/pack-next-major.py modules \
   --commit "$candidate_commit" --branch "$candidate_ref" \
-  --mapping "$candidate_mapping" --output "$candidate_output"
+  --mapping "$candidate_mapping" --core-baseline "$core_baseline" --output "$candidate_output"
 ```
 
 五核心结束后，`feed/` 含主包，`symbols/` 含符号包，`core-nupkg.sha256` 可从 `feed/` 运行 `shasum -a 256 -c`。完成配套模块后，`nupkg.sha256` 覆盖全部十一件。`core/` 和 `modules/` 记录各自还原、构建、制包、资源、包成员、PDB 和源文件核对结果。重新尝试时使用新的输出目录。
 
 制包通过显式 MSBuild 属性和后置导入将源码项目引用换为精确候选包。每包先用独立缓存还原并核对包源、精确版本、包字节和编译及运行资产，然后使用该还原结果构建。`Du.Abp.AspNetCore` 主包和符号包的 `net10.0` 依赖组须声明 NewtonsoftJson 下限 `10.0.16`。除十一件框架候选外，独立引擎、Collection 和第三方包从 nuget.org 还原。普通构建仍按原项目与程序集身份运行。
+
+五核心的公开及受保护 API 用协调仓 `docs/maintenance/baseline-tools/ApiInventory.csproj` 对主包所含 DLL 逐件抽取。先按 `core-baseline.json` 验证基线 API 文件的摘要，再比较程序集身份、类型和成员签名及资源名。制包还按同一基线核对每项资源的载荷摘要。
+
+制包工具开发期间，可为同一组命令都传入 `--local-preflight`，使用独立的预验输出目录。此模式要求 HEAD 和登记分支仍指向编入的框架源提交，差异仅限制包工具和说明，逐个非嵌入源码记录仍与 Git blob 核对。清单在 `source.mode` 标为 `local-preflight`，`source.toolCommit` 为 null，工具输入按实际字节登记。每件归档的 nuspec 都有本地预验标记。提交制包工具并从最终生产提交的干净检出重新制包，方可进入正式冻结和发行流程。
 
 ## 符号配对和源码取件
 
@@ -74,6 +79,6 @@ python3 -B ./verify-next-major-symbols.py \
 ```sh
 python3 -B nupkg/pack-next-major.py mapping \
   --commit "$candidate_commit" --branch "$candidate_ref" \
-  --mapping "$candidate_mapping" --output "$candidate_output" \
+  --mapping "$candidate_mapping" --core-baseline "$core_baseline" --output "$candidate_output" \
   --consumer-repo "$coordinator"
 ```
