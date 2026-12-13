@@ -28,19 +28,19 @@ def verify_graph(graph, expected):
         raise ValueError((actual, expected))
 
 
-def consume(work, batch, source, selection):
+def consume(work, batch, source, selection, *, framework=None, root=ROOT):
     lock = json.loads((batch / "manifest.json").read_text())
     version = lock["version"]
     du = lock["line"] == "Du"
-    prefix, core = ("Du.", "10.5.4") if du else ("", "10.5.0")
+    prefix, core = ("Du.", framework or "10.5.4") if du else ("", "10.5.0")
     expected = {prefix + "Abp": core}
     modules = MODULES if selection == "Both" else ("Abp." + selection,)
     if "Abp.Serilog" in modules:
         expected[prefix + "Abp.AspNetCore"] = core
-        expected[prefix + "Abp.Web.Common"] = "10.5.1" if du else core
+        expected[prefix + "Abp.Web.Common"] = "10.5.1" if du and not framework else core
     work.mkdir(parents=True)
-    tests = ROOT / "test/Observability.Tests"
-    for file in [ROOT / "global.json", Path(__file__).with_name("LoadedModules.cs"), *tests.glob("*.cs")]:
+    tests = root / "test/Observability.Tests"
+    for file in [root / "global.json", Path(__file__).with_name("LoadedModules.cs"), *tests.glob("*.cs")]:
         shutil.copyfile(file, work / file.name)
     project = ET.parse(tests / "Observability.Tests.csproj")
     group = project.find("ItemGroup")

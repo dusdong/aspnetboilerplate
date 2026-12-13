@@ -23,14 +23,14 @@ BASE = {name: "10.5.4" for name in (
 DEPENDENCIES = {**BASE, **dict.fromkeys(MODULES, VERSION)}
 
 
-def prepare(project):
+def prepare(project, dependencies=DEPENDENCIES):
     tree = ET.parse(project)
     tree.find(".//PackageId").text = "Du." + project.stem
     expected = {}
     for ref in tree.iter("ProjectReference"):
         source = Path(ref.attrib["Include"].replace("\\", "/")).stem
         package = "Du." + source
-        version = "[" + DEPENDENCIES[source] + "]"
+        version = "[" + dependencies[source] + "]"
         ref.tag = "PackageReference"
         ref.attrib.update(Include=package, Version=version)
         expected[package] = version

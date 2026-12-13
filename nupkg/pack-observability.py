@@ -44,9 +44,9 @@ def inputs(directory, line):
     write(directory / "nupkg/inputs.json", dict(base=BASE, line=line, version=BATCH[line], sha256=hashes))
 
 
-def inspect(directory, line, name):
+def inspect(directory, line, name, batch=BATCH):
     package = "Du." + name
-    version = BATCH[line]
+    version = batch[line]
     stem = directory / "feed" / f"{package}.{version}"
     binary = Path(str(stem) + ".nupkg")
     symbols = Path(str(stem) + ".snupkg")
@@ -76,15 +76,19 @@ def inspect(directory, line, name):
 def pack(directory, line, source):
     directory.mkdir(parents=True)
     inputs(directory, line)
+    build_packages(directory, line, source, BATCH)
+
+
+def build_packages(directory, line, source, batch):
     manifest = {}
     for name in MODULES:
         flags = [f"src/{name}/{name}.csproj", "-p:ObservabilityLine=" + line,
-                 "-p:Version=" + BATCH[line], "-p:PathMap=" + str(directory) + "=/_",
+                 "-p:Version=" + batch[line], "-p:PathMap=" + str(directory) + "=/_",
                  "-p:CustomAfterMicrosoftCommonTargets=" + str(directory / "nupkg/Observability.targets")]
         run(directory, "restore", *flags, "--source", source)
         run(directory, "pack", *flags, "-c", "Release", "--no-restore", "-o", "feed")
-        manifest[name] = inspect(directory, line, name)
-    write(directory / "manifest.json", dict(line=line, version=BATCH[line], modules=manifest))
+        manifest[name] = inspect(directory, line, name, batch)
+    write(directory / "manifest.json", dict(line=line, version=batch[line], modules=manifest))
 
 
 if __name__ == "__main__":

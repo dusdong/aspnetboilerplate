@@ -48,3 +48,21 @@ python3 -B nupkg/pack-zero-integrations.py --output "$run/feed"
 - 首批 `0.2.0-preview.zero1` 的五包和八个集成包均通过归档核对。五包消费者从独立空缓存还原 97 个包，无源码引用、Utilities 或模板依赖。回执 `framework/receipt.json` 关联首次构建输入、包和 DLL 的摘要，重建产物另存。原五工程与五包分别通过两种消费者验证。
 - 原五工程与包中相应 DLL 的 ApiCompat 10.0.100 严格比较（含参数名）均未报中断性差异。SqlSugar 和 Infrastructure 两侧均有 Oracle 可选引用解析警告，实际数据库验证限 SQLite。公共适配器源码测试通过 16/16，产品适配测试 2/2，Hangfire 回归 9/9。
 - 协调仓 `validation/automapper` 使用固定免费模板 `2e9536872673a7ff1986a19e798c51684d16afe5` 的五个用户及角色源文件。分别以 `Du.Abp.AutoMapper 10.5.4`（公共 14.0.1 / 11.0.1）和本批产品适配器（16.2.0 / 13.0.0）配合 `Du.Abp.ZeroCore 10.5.4`、EF SQLite 10.0.15。两侧均通过模块启动、已有用户更新、按键集合增删改和 SQLite 查询取列及物化验证。探针副本需把工程的默认目标明确改为 `net10.0`，仅在构建命令中传入目标会使还原仍按 net9.0 报 NU1202。
+
+## Zero 10.6 隔离试用
+
+仅试用时改用 [pack-zero-trial.py](pack-zero-trial.py)。该入口从经典仓 `d557e85701b4570b96ac25cd262fb4a79ea5beb9` 和上表 AbpCore 对象独立导出。经典源码与调用脚本分列摘要。SDK 固定 10.0.405。使用新目录、独享 HOME、CLI、临时目录和 NuGet 缓存，先设好以下参数。
+
+- `mirror` 是受控的平铺本机镜像，只放普通 nupkg。包含脚本 SIGNED 所列 10 个签后框架原件及观测制包、测试所需的官方第三方依赖。禁止公共映射适配器、历史框架或私包混入。调用前核实第三方来源。十三包的第三方依赖从 nuget.org 还原，私有 ID 精确映射到本轮 du，公开框架限定到镜像。观测制包只使用镜像。
+- `abpcore` 是具有固定对象的本机仓。每次另取未使用的 `0.2.0-preview.z106.N`，N 是从 1 开始的整数。首批使用 1，重制须增加序号，并更换 `run`、缓存与后续六层版本。保留失败原件。
+
+```sh
+umask 077
+python3 -B nupkg/pack-zero-trial.py --abpcore "$abpcore" --source "$mirror" \
+  --artifacts "$run" --version "$version"
+python3 -B -m unittest discover -s nupkg/tests -p 'test_zero_trial.py' -v
+```
+
+八集成在导出中转换工程引用并使用 net10.0。五扩展、两观测精确指向 `[10.6.0-preview.1]`，私包之间精确锁本批。私仓只改导出的 FrameworkExtensionCandidate.props 中 Abp.Extension 的 Zero.Common 一处，原文件摘要或匹配数量不符即拒绝。依赖、工具、导出摘要和差异见 inputs.json、inputs.diff。两观测另含各自同批的 inputs.json，完整符号与模块记录留在 observations。脚本复跑两种扩展消费者、固定映射及 Hangfire 测试与观测三组合的源码和包测试。
+
+仅在命令成功、receipt.json 及其独立保存的摘要、15 件 du 目录逐项通过复核后供模板复制。回执 packages 的键是去掉 Du. 的包 ID，每项含 file、sha256、asset、assetSha256、dependencies。制包镜像不用于正式冷还原。此入口不写源码锁，不分发包。
