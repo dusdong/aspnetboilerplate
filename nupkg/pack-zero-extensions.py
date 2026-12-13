@@ -67,7 +67,7 @@ def write_config(path, feed):
     ET.ElementTree(config).write(path, encoding="utf-8")
 
 
-def verify(package, name, version, project):
+def verify(package, name, version, project, base=BASE, edges=None):
     dll = "Abp.AutoMapper" if name == "Abp.Plastic.AutoMapper" else name
     asset = "lib/net10.0/" + dll + ".dll"
     with ZipFile(package) as bundle:
@@ -77,7 +77,7 @@ def verify(package, name, version, project):
         dependencies = {node.get("id"): node.get("version") for node in doc.findall(".//{*}dependency")}
         internal = {key: value for key, value in dependencies.items()
                     if key.startswith(("Du.", "Abp.")) or key == "Abp"}
-        expected = {"Du." + key: "[" + BASE.get(key, version) + "]" for key in PACKAGES[name]}
+        expected = edges if edges is not None else {"Du." + key: "[" + base.get(key, version) + "]" for key in PACKAGES[name]}
         if internal != expected:
             raise ValueError(f"{name} 内部依赖不符 {internal}")
         if [f for f in bundle.namelist() if f.endswith(".dll")] != [asset] or any(
@@ -92,14 +92,14 @@ def verify(package, name, version, project):
             "assetSha256": dll_hash, "dependencies": dependencies}
 
 
-def test_packages(work, abpcore, receipt):
+def test_packages(work, abpcore, receipt, classic=CLASSIC):
     version = receipt["version"]
     cache = work / "consumer-cache"
     options = ["-c", "Release", "-p:RestoreConfigFile=" + str(work / "NuGet.Config"),
                "-p:RestorePackagesPath=" + str(cache)]
     for name in ("FrameworkExtensions.PackageConsumer", "Zero.Settings.PackageConsumer"):
         directory = work / name
-        shutil.copytree(CLASSIC / "test" / name, directory, ignore=shutil.ignore_patterns("bin", "obj"))
+        shutil.copytree(classic / "test" / name, directory, ignore=shutil.ignore_patterns("bin", "obj"))
         subprocess.run(["dotnet", "run", "--project", directory, *options,
                         "-p:ExtensionVersion=" + version], cwd=work, check=True)
     consumer = work / "FrameworkExtensions.PackageConsumer"

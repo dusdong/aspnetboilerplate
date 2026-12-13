@@ -10,13 +10,13 @@ VERSIONS = {"Source": "10.5.1", "Original": "10.5.0", "Du": "10.5.4"}
 MODULES = {"Serilog", "OpenTelemetry"}
 
 
-def verify(assets, line, modules):
+def verify(assets, line, modules, *, framework=None):
     graph = json.loads(assets.read_text())
     prefix = "Du." if line == "Du" else ""
-    expected = {prefix + "Abp": VERSIONS[line]}
+    expected = {prefix + "Abp": (framework or VERSIONS[line])}
     if "Serilog" in modules:
-        expected[prefix + "Abp.AspNetCore"] = VERSIONS[line]
-        expected[prefix + "Abp.Web.Common"] = "10.5.1" if line == "Du" else VERSIONS[line]
+        expected[prefix + "Abp.AspNetCore"] = (framework or VERSIONS[line])
+        expected[prefix + "Abp.Web.Common"] = "10.5.1" if line == "Du" and not framework else (framework or VERSIONS[line])
     packages = {}
     projects = set()
     for key, entry in graph["targets"]["net10.0"].items():
