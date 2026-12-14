@@ -26,10 +26,10 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>
     <Service Include="{82a7f48d-3b50-4b1e-b82e-3ada8210c358}" />

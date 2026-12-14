@@ -16,7 +16,7 @@
     <PackageReference Include="Du.Abp.EntityFrameworkCore" Version="[10.5.1]" />
     <PackageReference Include="Du.Abp.Extension" Version="[0.1.0-preview.2]" />
     <ProjectReference Include="../Abp.SqlSugar/Abp.SqlSugar.csproj" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.7" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
     <EmbeddedResource Include="Localization/Infrastructure/Infrastructure-zh-CN.xml" />
     <EmbeddedResource Include="Localization/Infrastructure/Infrastructure.xml" />
     <None Update="README.md" Pack="true" PackagePath="/" />

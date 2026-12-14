@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
@@ -212,7 +213,13 @@ def main():
     parser.add_argument("--abpcore", required=True, type=Path)
     parser.add_argument("--artifacts", required=True, type=Path)
     parser.add_argument("--version", required=True)
+    parser.add_argument("--servicing-input", type=Path, help="独立的本地服务补丁输入")
+    parser.add_argument("--input-sha256", help="从外部核准的服务补丁输入摘要")
     args = parser.parse_args()
+    if args.servicing_input or args.input_sha256:
+        if not (args.servicing_input and args.input_sha256):
+            parser.error("补丁模式须同时指定输入与摘要")
+        return tool("zero_servicing").run(args, sys.modules[__name__])
     version = args.version
     if not re.fullmatch(r"0\.2\.0-preview\.z106\.[1-9][0-9]*", version):
         parser.error("只接受独立的 z106 批次")

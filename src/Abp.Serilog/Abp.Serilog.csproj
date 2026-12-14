@@ -17,7 +17,7 @@
     <PackageReference Include="Du.Abp.AspNetCore" Version="[10.5.4]" Condition="'$(ObservabilityLine)' == 'Du'" />
     <PackageReference Include="Castle.Core-Serilog" Version="5.2.1" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Serilog" Version="4.4.0" />
     <PackageReference Include="Serilog.Exceptions" Version="8.4.0" />
     <PackageReference Include="Serilog.Exceptions.EntityFrameworkCore" Version="8.4.0" />

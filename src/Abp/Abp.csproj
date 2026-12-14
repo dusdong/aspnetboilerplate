@@ -51,12 +51,12 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <!-- 将代码生成工具使用的 EF Core 补丁版本与框架对齐。 -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="System.Text.Json" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.16" />
   </ItemGroup>
 
   <Import Project="..\..\nupkg\r2-candidate.props" Condition="'$(DuCoreCandidatePack)' == 'true'" />

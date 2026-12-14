@@ -82,3 +82,26 @@ python3 -B nupkg/pack-next-major.py mapping \
   --mapping "$candidate_mapping" --core-baseline "$core_baseline" --output "$candidate_output" \
   --consumer-repo "$coordinator"
 ```
+
+## 隔离的本地服务补丁
+
+`--servicing-input` 专用于未提交的工程版本叠加。它与 `--local-preflight` 互斥，产物禁止发行。Git 提交仅指向原 C# 源码。工程叠加、制包工具及离线源另由批准的输入 SHA-256 绑定。用全新绝对路径，禁止链接。候选一经冻结，任何实物变化都应另起版本。
+
+输入 JSON 的 `version` 为 `10.6.0-preview.1.servicing.20261214.2`。`archive` 指向协调仓归档的 10.6 映射。`inventory` 指向完整 Git 文件清单，键为仓库相对路径，值为改前、改后 SHA-256 数组，`inventorySha256` 固定其文件摘要。基线按固定 Git 树批量读取原始 blob。工作树只叠加已验版本、登记工具及本地禁止发行说明。编译源、测试源与构建输入逐件对账。其他文档和下游脚本的本地差异不参与制备。`tools` 按 `next_major_servicing.TOOLS` 的相对路径记录当前工具摘要，`consumerFiles` 按 `PROBE` 文件名记录协调仓 `validation/automapper` 摘要。`mirror` 是已验公开包的本地平面源，`mirrorHashes` 按小写 nupkg 文件名记录摘要。独立映射库仍使用签后原件。候选映射由 `next_major_servicing.mapping(archive_bytes, version)` 生成，保留原五核心契约基线与独立复用声明。
+
+在本仓执行，事先将下列变量指向已批准输入、独占输出和协调仓。各阶段验收后固定该阶段清单的 SHA-256，分别作为 `core_sha` 和 `modules_sha`，不要从待验目录临时重签。
+
+```sh
+servicing_pack() {
+  python3 -B nupkg/pack-next-major.py "$@" \
+    --commit 311742f31181f4f18630df0d4f2e8d767572b1b8 \
+    --branch refs/heads/codex/update-dotnet10-servicing-packages \
+    --output "$result" --mapping "$mapping" --core-baseline "$baseline" \
+    --consumer-repo "$coordinator" --servicing-input "$input" --input-sha256 "$input_sha"
+}
+servicing_pack core
+servicing_pack modules --previous-sha256 "$core_sha"
+servicing_pack mapping --previous-sha256 "$modules_sha"
+```
+
+`core/manifest.json` 记录五包，`modules/manifest.json` 覆盖十一包。映射阶段另以空缓存验证四个候选包和两件复用包，保留 `mapping/probe-inputs.json`、`consumed.json` 与 `business.json`。最后按协调仓最小后端说明核对冷消费和负例。

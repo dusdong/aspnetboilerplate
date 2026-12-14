@@ -66,3 +66,29 @@ python3 -B -m unittest discover -s nupkg/tests -p 'test_zero_trial.py' -v
 八集成在导出中转换工程引用并使用 net10.0。五扩展、两观测精确指向 `[10.6.0-preview.1]`，私包之间精确锁本批。私仓只改导出的 FrameworkExtensionCandidate.props 中 Abp.Extension 的 Zero.Common 一处，原文件摘要或匹配数量不符即拒绝。依赖、工具、导出摘要和差异见 inputs.json、inputs.diff。两观测另含各自同批的 inputs.json，完整符号与模块记录留在 observations。脚本复跑两种扩展消费者、固定映射及 Hangfire 测试与观测三组合的源码和包测试。
 
 仅在命令成功、receipt.json 及其独立保存的摘要、15 件 du 目录逐项通过复核后供模板复制。回执 packages 的键是去掉 Du. 的包 ID，每项含 file、sha256、asset、assetSha256、dependencies。制包镜像不用于正式冷还原。此入口不写源码锁，不分发包。
+
+## 服务补丁的十五件本地模式
+
+仅在隔离的本地制备窗口使用，不得发布。上文五件旧模式、`pack-zero-trial.py` 的 z106 路径及独立观测入口保留原输入。新模式需要同时给出 `--servicing-input` 与独立核准的 `--input-sha256`。使用无链接的绝对路径、未占用的本地批号、全新空目录和隔离的 HOME、临时目录、NuGet 与 CLI 缓存。
+
+```sh
+python3 -B nupkg/pack-zero-trial.py \
+  --source "$third_party_mirror" --abpcore "$private_clone" \
+  --artifacts "$new_directory" --version "$version" \
+  --servicing-input "$approved_input" --input-sha256 "$approved_sha256"
+```
+
+版本格式为 `0.2.0-preview.svc.YYYYMMDD.N`。私下交接输入 JSON，禁止将输入原件加入公开仓库。字段如下。
+
+| 字段 | 用途 |
+| --- | --- |
+| version | 与命令行一致的候选版本 |
+| framework、frameworkSha256 | 已批准十一包清单与 SHA-256，同时核实独立复用件和符号。清单的 source 绑定工程版本清单、工具与导出摘要 |
+| classic | 十一包使用的完整经典工程版本清单路径 |
+| private、privateSha256、historical | 当前扩展的 Git 基线和受控属性清单、其 SHA-256 及对应历史规则对照文件路径。旧提交只提供已验候选导入规则，扩展代码取当前核准基线 |
+| tools | 按 zero_servicing.TOOLS 的文件名登记工具 SHA-256 |
+| mirrorHashes | 按平面第三方镜像实际文件名登记 SHA-256。不得混入受管框架或私有件。产品适配器沿用 AutoMapper 16 与 Collection 13，不引入公共适配器 |
+
+顺序为八个集成、五个扩展和两个观测件。逐角色计算精确闭包，框架件、本批前序件、第三方包各有独立来源。每个角色用新缓存还原，核对实际来源和归档字节。观察 `inputs.json`、`inputs.diff`、`commands.jsonl`、`stages/<角色>/archives.json` 和 `project.assets.json`。扩展包括两个独立消费者、映射和 Hangfire 测试。观测按 OpenTelemetry、Serilog、Both 分别跑工程与包消费，实包还查加载摘要。慢接收器会按既有用例输出刷新超时，须同时核对后续释放断言。
+
+成功后 `receipt.json` 记录十五件与各阶段实际子集。完成 API 对照、Dapper、历史复核和下游角色差异核验后才能将实物纳入新冻结清单。已冻结的包不能同号替换。完整模板的数据库、启动与业务回归由对应验收窗口独立完成。
