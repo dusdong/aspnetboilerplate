@@ -1,3 +1,11 @@
+> ### 项目状态
+>
+> 经典 ASP.NET Boilerplate 开源项目已结束活跃开发。上游提供缺陷修复和关键更新的截止日期为 **2026 年 5 月 12 日**。现有应用仍可继续使用该框架。上游建议新项目采用 [ABP Framework](https://abp.io/)。[上游公告](https://aspnetboilerplate.com/endofsupport)
+>
+> ASP.NET Zero 仍在持续开发并提供支持。Volosoft 继续面向 ASP.NET Zero 用户，按需维护和发布该产品使用的经典 ASP.NET Boilerplate NuGet 包。[ASP.NET Zero 官方说明](https://aspnetzero.com/future)
+>
+> 本 fork 对应的 `Du.*` NuGet 包由 Du ASP.NET Boilerplate 独立维护和发行。[维护与发行协调仓](https://github.com/dusdong/du.aspnetboilerplate)
+
 ### What is the ASP.NET Boilerplate?
 
 ASP.NET Boilerplate (**ABP**) is an **[open source](https://github.com/aspnetboilerplate/aspnetboilerplate)** and well-documented **application framework**.
