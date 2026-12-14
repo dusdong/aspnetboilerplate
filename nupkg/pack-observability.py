@@ -79,6 +79,12 @@ def pack(directory, line, source):
     build_packages(directory, line, source, BATCH)
 
 
+def servicing_flags(directory, version):
+    """补丁模式交由统一的离线源映射还原，避免单源参数覆盖来源约束。"""
+    return ["-p:ObservabilityLine=Du", "-p:Version=" + version, "-p:PathMap=" + str(directory) + "=/_",
+            "-p:CustomAfterMicrosoftCommonTargets=" + str(directory / "nupkg/Observability.targets")]
+
+
 def build_packages(directory, line, source, batch):
     manifest = {}
     for name in MODULES:

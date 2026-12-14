@@ -16,6 +16,10 @@
     <!-- 此导入晚于 Roslyn 的默认属性求值，需显式启用源根映射。 -->
     <DeterministicSourcePaths>true</DeterministicSourcePaths>
   </PropertyGroup>
+  <ItemGroup Condition="'$(DuNextMajorPack)' == 'true' and '$(DuLocalServicing)' == 'true'">
+    <SourceRoot Include="$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))" SourceControl="git"
+                SourceLinkUrl="https://raw.githubusercontent.com/dusdong/aspnetboilerplate/$(RepositoryCommit)/*" />
+  </ItemGroup>
   <ItemGroup Condition="'$(DuNextMajorPack)' == 'true'">
     <PackageReference Include="@(ProjectReference->'Du.%(Filename)')" Version="[$(PackageVersion)]" />
     <ProjectReference Remove="@(ProjectReference)" />

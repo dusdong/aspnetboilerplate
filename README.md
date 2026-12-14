@@ -7,8 +7,13 @@
 [![MyGet (with prereleases)](https://img.shields.io/myget/abp-nightly/vpre/Abp.svg?style=flat-square)](https://aspnetboilerplate.com/Pages/Documents/Nightly-Builds)
 [![NuGet Download](https://img.shields.io/nuget/dt/Abp.svg?style=flat-square)](https://www.nuget.org/packages/Abp)
 
-> ### End of Support Announcement
-> Support for ASP.NET Boilerplate will officially end in **May 2026**. However, we will continue to provide support for [ASP.NET Zero](https://aspnetzero.com/?utm_source=referral&utm_medium=github&utm_campaign=github_zerowebsite_redirection) **customers** using ASP.NET Boilerplate. For those looking for an open-source alternative, we recommend migrating to [ABP Framework](https://abp.io/?utm_source=referral&utm_medium=github&utm_campaign=github_abpwebsite_redirection). For the full story, [read the end of life announcement](https://aspnetboilerplate.com/endofsupport?utm_source=referral&utm_medium=github&utm_campaign=github_zboilerplate_announcement_redirection).
+> ### 项目状态
+>
+> 经典 ASP.NET Boilerplate 开源项目已结束活跃开发。上游提供缺陷修复和关键更新的截止日期为 **2026 年 5 月 12 日**。现有应用仍可继续使用该框架。上游建议新项目采用 [ABP Framework](https://abp.io/)。[上游公告](https://aspnetboilerplate.com/endofsupport)
+>
+> ASP.NET Zero 仍在持续开发并提供支持。Volosoft 继续面向 ASP.NET Zero 用户，按需维护和发布该产品使用的经典 ASP.NET Boilerplate NuGet 包。[ASP.NET Zero 官方说明](https://aspnetzero.com/future)
+>
+> 本 fork 对应的 `Du.*` NuGet 包由 Du ASP.NET Boilerplate 独立维护和发行。[维护与发行协调仓](https://github.com/dusdong/du.aspnetboilerplate)
 
 ## What is ABP?
 

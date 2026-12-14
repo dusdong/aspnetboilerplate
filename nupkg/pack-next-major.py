@@ -71,6 +71,12 @@ def nuspec(package, entries):
 
 
 class Pack:
+    version = VERSION
+    projects = ROOT
+    public_source = SOURCE
+    sqlite_version = "10.0.15"
+    extra_properties = ()
+
     def __init__(self, options):
         self.options = options
         self.output = options.output.resolve()
@@ -80,12 +86,12 @@ class Pack:
         self.root.mkdir(parents=True)
         self.mapping = read(options.mapping)
         self.packages = self.mapping["candidatePackages"]
-        require(self.mapping["plannedVersion"] == VERSION and self.mapping["sources"]["nuget.org"] == SOURCE,
+        require(self.mapping["plannedVersion"] == self.version and self.mapping["sources"]["nuget.org"] == SOURCE,
                 "候选映射的版本或 NuGet 源不符")
         require(set(self.packages) == {f"Du.{name}" for name in (*CORE, *MODULES)}, "候选映射必须覆盖指定的十一包")
         require(digest(options.core_baseline) == self.mapping["coreBaselineSha256"],
                 "五核心签后契约基线的摘要与映射不符")
-        self.versions = {name: VERSION for name in self.packages}
+        self.versions = {name: self.version for name in self.packages}
         self.reuse = self.mapping["independentReuse"]
         require({name: row["version"] for name, row in self.reuse.items()} ==
                 {"Du.AutoMapper": "14.0.1", "Du.AutoMapper.Collection": "11.0.1"}, "独立映射包版本与锁定输入不符")
@@ -106,7 +112,7 @@ class Pack:
         mapping = ET.SubElement(cfg, "packageSourceMapping")
         for node in (sources, mapping, ET.SubElement(cfg, "fallbackPackageFolders")):
             ET.SubElement(node, "clear")
-        for key, value, patterns in (("next-major-local", self.feed, sorted(self.packages)), ("nuget.org", SOURCE, ("*",))):
+        for key, value, patterns in (("next-major-local", self.feed, sorted(self.packages)), ("nuget.org", self.public_source, ("*",))):
             ET.SubElement(sources, "add", key=key, value=str(value))
             mapped = ET.SubElement(mapping, "packageSource", key=key)
             for pattern in patterns:
@@ -149,7 +155,7 @@ class Pack:
         require(sdk == SDK, f"制包 SDK 应为 {SDK}，实际为 {sdk}")
         self.proof = {
             "commit": self.commit, "tree": git("rev-parse", "HEAD^{tree}"), "repository": REPOSITORY,
-            "branch": branch, "version": VERSION, "tfm": TFM, "mappingSha256": digest(self.options.mapping),
+            "branch": branch, "version": self.version, "tfm": TFM, "mappingSha256": digest(self.options.mapping),
             "sdk": sdk,
             "coreBaselineSha256": digest(self.options.core_baseline),
             "mode": "local-preflight" if self.options.local_preflight else "production",
@@ -174,7 +180,7 @@ class Pack:
         direct_framework = {name: item["version"] for name, item in direct.items() if framework_id(name)}
         require(direct_framework == {name: f"[{self.versions[name]}, {self.versions[name]}]" for name in expected},
                 f"{assets}: 还原直接边不符 {direct_framework}")
-        require(set(graph["project"]["restore"]["sources"]) == {str(self.feed), SOURCE},
+        require(set(graph["project"]["restore"]["sources"]) == {str(self.feed), self.public_source},
                 f"{assets}: 包源与显式映射不符")
         all_expected = set(expected)
         pending = list(expected)
@@ -204,7 +210,7 @@ class Pack:
                 name_in_dll = name.removeprefix("Du.") + ".dll"
                 expected_asset = f"lib/{locked['assetFramework']}/{name_in_dll}"
                 expected_hash = locked["archiveSha256"]
-                expected_source = locked["source"]
+                expected_source = self.public_source if self.public_source != SOURCE else locked["source"]
             require(hash_value == expected_hash and cache_metadata["source"].rstrip("/") == expected_source.rstrip("/")
                     and set(selected["compile"]) == {expected_asset} and set(selected["runtime"]) == {expected_asset},
                     f"{identity}: 还原包摘要、来源或资产归属不符")
@@ -214,8 +220,8 @@ class Pack:
 
     def verify_archives(self, name, ordinary, candidate, stage, expected, baseline):
         package_id = f"Du.{name}"
-        nupkg = stage / f"{package_id}.{VERSION}.nupkg"
-        snupkg = stage / f"{package_id}.{VERSION}.snupkg"
+        nupkg = stage / f"{package_id}.{self.version}.nupkg"
+        snupkg = stage / f"{package_id}.{self.version}.snupkg"
         dll_member = f"lib/{TFM}/{name}.dll"
         pdb_member = f"lib/{TFM}/{name}.pdb"
         with ZipFile(nupkg) as package, ZipFile(snupkg) as symbols:
@@ -233,7 +239,7 @@ class Pack:
             for archive, names in ((package, main_entries), (symbols, symbol_entries)):
                 metadata = nuspec(archive, names)
                 repository = metadata.find("{*}repository")
-                require(metadata.findtext("{*}id") == package_id and metadata.findtext("{*}version") == VERSION
+                require(metadata.findtext("{*}id") == package_id and metadata.findtext("{*}version") == self.version
                         and repository is not None and repository.attrib == {
                             "type": "git", "url": REPOSITORY, "branch": self.options.branch, "commit": self.commit,
                         }, f"{archive.filename}: 包 ID、版本或仓库元数据不符")
@@ -258,7 +264,7 @@ class Pack:
                     f"{package_id}: 许可、图标或说明元数据不符")
             for member, source in (("LICENSE.md", "LICENSE.md"), ("abp_nupkg.png", "nupkg/abp_nupkg.png"),
                                    ("README.md", "nupkg/README.next-major-package.md")):
-                require(package.read(member) == (ROOT / source).read_bytes(), f"{package_id}: {member} 的字节不符")
+                require(package.read(member) == (self.projects / source).read_bytes(), f"{package_id}: {member} 的字节不符")
             dll = stage / f"{name}.dll"
             pdb = stage / f"{name}.pdb"
             dll.write_bytes(package.read(dll_member))
@@ -313,24 +319,24 @@ class Pack:
         pack_id = f"Du.{name}"
         plan = self.packages[pack_id]
         expected = plan["dependencies"]
-        project = ROOT / f"src/{name}/{name}.csproj"
-        require(project.relative_to(ROOT).as_posix() == plan["sourceProject"] and plan["target"] == TFM
-                and plan["version"] == VERSION and plan["source"] == "next-major-local",
+        project = self.projects / f"src/{name}/{name}.csproj"
+        require(project.relative_to(self.projects).as_posix() == plan["sourceProject"] and plan["target"] == TFM
+                and plan["version"] == self.version and plan["source"] == "next-major-local",
                 f"{pack_id}: 映射中的项目、目标、版本或来源不符")
         common = ("-p:Configuration=Release", "-p:UseSharedCompilation=false", f"-p:ArtifactsPath={self.root / 'artifacts'}")
-        pack = (*common, "-p:DuNextMajorPack=true", f"-p:DuNextMajorVersion={VERSION}",
+        pack = (*common, *self.extra_properties, "-p:DuNextMajorPack=true", f"-p:DuNextMajorVersion={self.version}",
                 f"-p:DuNextMajorPreflight={str(self.options.local_preflight).lower()}",
                 f"-p:RepositoryCommit={self.commit}",
                 f"-p:RepositoryBranch={self.options.branch}", f"-p:DuNextMajorDotnet={self.options.dotnet}",
                 f"-p:DuNextMajorInspector={self.tool.parent / 'bin' / 'Release' / TFM / 'inspect-next-major.dll'}",
-                f"-p:CustomAfterMicrosoftCommonTargets={ROOT / 'nupkg/next-major-candidate.targets'}")
+                f"-p:CustomAfterMicrosoftCommonTargets={self.projects / 'nupkg/next-major-candidate.targets'}")
         normal = self.evaluate(name, project, "normal-evaluation", common)["Properties"]
         evaluation = self.evaluate(name, project, "pack-evaluation", pack)
         candidate = evaluation["Properties"]
         require(normal["PackageId"] == normal["AssemblyName"] == name and normal["TargetFramework"] == TFM
                 and not normal["TargetFrameworks"],
                 f"{name}: 普通源码身份或目标不符 {normal}")
-        require(candidate["PackageId"] == pack_id and candidate["PackageVersion"] == VERSION
+        require(candidate["PackageId"] == pack_id and candidate["PackageVersion"] == self.version
                 and candidate["AssemblyName"] == name and candidate["TargetFramework"] == TFM
                 and candidate["GeneratePackageOnBuild"] == "false" and candidate["SymbolPackageFormat"] == "snupkg"
                 and not candidate["TargetFrameworks"] and not evaluation["Items"]["ProjectReference"],
@@ -352,7 +358,7 @@ class Pack:
         result["assetsSha256"] = digest(stage / "project.assets.json")
         shutil.move(stage / result["nupkg"]["name"], self.feed)
         shutil.move(stage / result["snupkg"]["name"], self.symbols)
-        print(f"{pack_id} {VERSION} 验收通过", flush=True)
+        print(f"{pack_id} {self.version} 验收通过", flush=True)
         return result
 
     def mapping_probe(self, products):
@@ -380,13 +386,13 @@ class Pack:
                 destination.write_bytes(original)
                 inputs[relative] = digest(destination)
         write(self.root / "probe-inputs.json", {"consumerFiles": inputs, "templateCommit": template,
-              "sqlite": "10.0.15", "runtime": RUNTIME})
+              "sqlite": self.sqlite_version, "runtime": RUNTIME})
         project = project_root / "AutoMapperProbe.csproj"
         properties = (f"-p:TargetFramework={TFM}", "-p:Configuration=Release", "-p:AdapterPackage=Du.Abp.AutoMapper",
-                      f"-p:AdapterVersion={VERSION}", "-p:ZeroPackage=Du.Abp.ZeroCore", f"-p:ZeroVersion={VERSION}",
-                      "-p:SqliteVersion=10.0.15", "-p:UseSharedCompilation=false")
+                      f"-p:AdapterVersion={self.version}", "-p:ZeroPackage=Du.Abp.ZeroCore", f"-p:ZeroVersion={self.version}",
+                      f"-p:SqliteVersion={self.sqlite_version}", "-p:UseSharedCompilation=false")
         self.run("mapping-restore", "restore", project, *properties, "--configfile", self.config, "--disable-build-servers")
-        expected = {name: f"[{VERSION}]" for name in ("Du.Abp.AutoMapper", "Du.Abp.ZeroCore")}
+        expected = {name: f"[{self.version}]" for name in ("Du.Abp.AutoMapper", "Du.Abp.ZeroCore")}
         consumed = self.verify_assets(project_root / "obj/project.assets.json", expected, products)
         write(self.root / "consumed.json", consumed)
         self.run("mapping-build", "build", project, *properties, "--no-restore", "--disable-build-servers")
@@ -451,17 +457,26 @@ def main():
     parser.add_argument("--branch", required=True)
     parser.add_argument("--mapping", type=Path, required=True)
     parser.add_argument("--core-baseline", type=Path, required=True, help="固定同目标签后核心契约基线")
-    parser.add_argument("--local-preflight", action="store_true", help="使用工作树制包工具生成仅供本地验证的归档")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--servicing-input", type=Path, help="本地补丁输入清单，只允许独立输出")
+    parser.add_argument("--input-sha256", help="外部核准的本地补丁输入摘要")
+    parser.add_argument("--previous-sha256", help="本地补丁前一阶段的清单摘要")
+    modes.add_argument("--local-preflight", action="store_true", help="使用工作树制包工具生成仅供本地验证的归档")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dotnet", default="dotnet")
     parser.add_argument("--consumer-repo", type=Path, help="含固定模板 Git 对象及映射探针的协调仓")
     options = parser.parse_args()
     if options.scope == "mapping" and options.consumer_repo is None:
         parser.error("mapping 需要 --consumer-repo")
-    options.mapping = options.mapping.resolve()
-    options.core_baseline = options.core_baseline.resolve()
     try:
-        packer = Pack(options)
+        if options.servicing_input:
+            from next_major_servicing import local_pack
+            packer = local_pack(Pack, options)
+        else:
+            require(not options.input_sha256 and not options.previous_sha256, "仅补丁模式可指定输入摘要")
+            options.mapping = options.mapping.resolve()
+            options.core_baseline = options.core_baseline.resolve()
+            packer = Pack(options)
         try:
             packer.produce()
         except Exception:

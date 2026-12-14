@@ -11,7 +11,7 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
   </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'Abp.Infrastructure'">
-    <PackageReference Update="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.10" />
+    <PackageReference Update="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
     <ProjectReference Remove="../Abp.SqlSugar/Abp.SqlSugar.csproj" />
     <PackageReference Include="Du.Abp.SqlSugar" Version="[$(PackageVersion)]" />
   </ItemGroup>
