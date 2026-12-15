@@ -1,0 +1,59 @@
+<Project>
+  <PropertyGroup>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <IsPackable>false</IsPackable>
+    <PackageVersion>$(DuUnifiedExtensionVersion)</PackageVersion>
+    <!-- 本地工作树由独立清单定位，禁止把外层仓库提交写入候选。 -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <EnableSourceLink>false</EnableSourceLink>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(DuUnifiedPack)' == 'true'">
+    <IsPackable>true</IsPackable>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <DebugType>portable</DebugType>
+    <EmbedAllSources>true</EmbedAllSources>
+    <PackageReleaseNotes>本地工作树预验，源码嵌入配套符号，禁止分发。</PackageReleaseNotes>
+  </PropertyGroup>
+
+  <Target Name="ValidateUnifiedExtension" BeforeTargets="CollectPackageReferences;PrepareForBuild;GenerateNuspec">
+    <Error Condition="'$(DuUnified)' != 'true' or '$(PlasticFrameworkCandidate)' == 'true' or
+                      '$(FrameworkExtensionLine)' != '' or '$(DuNextMajorPack)' == 'true'"
+           Text="统一扩展要求 DuUnified=true，不能与旧候选模式混用。" />
+    <Error Condition="'$(DuUnifiedPack)' != '' and '$(DuUnifiedPack)' != 'false' and '$(DuUnifiedPack)' != 'true'"
+           Text="DuUnifiedPack 仅接受 true 或 false。" />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedFrameworkVersion)', '^10\.6\.0-preview\.1\.unified\.[0-9]{8}\.[1-9][0-9]*$'))"
+           Text="缺少或无效的 DuUnifiedFrameworkVersion。" />
+    <PropertyGroup>
+      <_DuExtensionDate>$([System.Text.RegularExpressions.Regex]::Match('$(DuUnifiedFrameworkVersion)', '[0-9]{8}').Value)</_DuExtensionDate>
+    </PropertyGroup>
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedExtensionVersion)', '^0\.2\.0-preview\.unified\.$(_DuExtensionDate)\.[1-9][0-9]*$')) or
+                      '$(PackageVersion)' != '$(DuUnifiedExtensionVersion)' or '$(PackageId)' != 'Du.$(MSBuildProjectName)'"
+           Text="请显式指定同批 DuUnifiedExtensionVersion，并保留本扩展的 Du 包身份。" />
+  </Target>
+
+  <!-- 在 SDK 确定中间目录后替换带逗号和等号的默认文件名。 -->
+  <Target Name="NameUnifiedFrameworkAttributes" BeforeTargets="GenerateTargetFrameworkMonikerAttribute"
+          Condition="'$(DuUnifiedPack)' == 'true'">
+    <PropertyGroup>
+      <TargetFrameworkMonikerAssemblyAttributesPath>$(IntermediateOutputPath)$(MSBuildProjectName).FrameworkAttributes.cs</TargetFrameworkMonikerAssemblyAttributesPath>
+    </PropertyGroup>
+    <ItemGroup>
+      <FileWrites Include="$(TargetFrameworkMonikerAssemblyAttributesPath)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="MapUnifiedExtensionSources" BeforeTargets="CoreCompile" DependsOnTargets="_SetPathMapFromSourceRoots"
+          Condition="'$(DuUnifiedPack)' == 'true'">
+    <!-- 中间目录可能位于源码根之内，先匹配生成文件。 -->
+    <PropertyGroup>
+      <_DuExtensionObj>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)').Replace(',', ',,').Replace('=', '=='))</_DuExtensionObj>
+      <_DuExtensionRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..').Replace(',', ',,').Replace('=', '=='))</_DuExtensionRoot>
+      <PathMap>$(_DuExtensionObj)=/_generated/$(MSBuildProjectName)/,$(_DuExtensionRoot)=/_/,$(PathMap)</PathMap>
+    </PropertyGroup>
+  </Target>
+</Project>

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Abp.Extension</AssemblyName>
+    <RootNamespace>Abp</RootNamespace>
+    <PackageId>Du.Abp.Extension</PackageId>
+    <Description>经典 ASP.NET Boilerplate 的设置转换、后台任务与通用扩展。</Description>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Hangfire.Core" Version="1.8.24" />
+    <PackageReference Include="Portable.BouncyCastle" Version="1.9.0" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(DuUnifiedPack)' != 'true'">
+    <ProjectReference Include="../Abp.AutoMapper/Abp.AutoMapper.csproj" />
+    <ProjectReference Include="../Abp.Zero.Common/Abp.Zero.Common.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DuUnifiedPack)' == 'true'">
+    <PackageReference Include="Du.Abp.AutoMapper" Version="[$(DuUnifiedFrameworkVersion)]" />
+    <PackageReference Include="Du.Abp.Zero.Common" Version="[$(DuUnifiedFrameworkVersion)]" />
+  </ItemGroup>
+
+  <Import Project="../../nupkg/unified-extensions.props" />
+</Project>

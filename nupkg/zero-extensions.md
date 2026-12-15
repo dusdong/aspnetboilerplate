@@ -1,6 +1,8 @@
 # Zero 维护线的五项扩展
 
-本入口从经典仓和一个固定的私有 Git 对象制备五个本地 `net10.0` 包。只需要能读取该对象的 AbpCore 克隆。不会检出其他分支，也不依赖模板、Utilities 或产品工作树。原 AbpCore 的十二项入口及原有默认版本保持不变。
+10.6 新线从经典仓五个工程构建。先制备[统一映射适配器](README.adapter.md)，再按[四扩展构建与复验](README.unified-extensions.md)使用同源工程或精确包。以下五包脚本仅供历史组合复验。
+
+[重建脚本](#重建)从经典仓和一个固定的私有 Git 对象制备五个本地 `net10.0` 包。只需要能读取该对象的 AbpCore 克隆。不会检出其他分支，也不依赖模板、Utilities 或产品工作树。原 AbpCore 的十二项入口及原有默认版本保持不变。
 
 ## 依赖与来源
 
@@ -8,15 +10,19 @@
 
 | 包 | 程序集 | 源码与直接框架依赖 |
 | --- | --- | --- |
-| `Du.Abp.Plastic.AutoMapper` | `Abp.AutoMapper.dll` | [产品项目](../src/Abp.Plastic.AutoMapper/Abp.Plastic.AutoMapper.csproj)链接经典适配器源文件，使用 `Du.Abp [10.5.4]`、AutoMapper 16.2.0 和 Collection 13.0.0。[来源与许可](../src/Abp.Plastic.AutoMapper/UPSTREAM.md) |
+| `Du.Abp.Plastic.AutoMapper` | `Abp.AutoMapper.dll` | [产品项目](../src/Abp.Plastic.AutoMapper/Abp.Plastic.AutoMapper.csproj)链接经典适配器源文件，使用 `Du.Abp [10.5.4]`、官方 AutoMapper 16.2.0 和 AutoMapper.Collection 13.0.0。[来源与许可](../src/Abp.Plastic.AutoMapper/UPSTREAM.md) |
 | `Du.Abp.Extension` | `Abp.Extension.dll` | AbpCore `5ebc829677101c51bbac55f7b17aa5a957d00017` 的 `Abp.Extension` 和 `eng/FrameworkExtensionCandidate.props`。使用产品适配器和 `Du.Abp.Zero.Common [10.5.4]` |
 | `Du.Abp.Web.Extension` | `Abp.Web.Extension.dll` | [Web 扩展](../src/Abp.Web.Extension/Abp.Web.Extension.csproj)，依赖 Extension 和 `Du.Abp.AspNetCore [10.5.4]` |
 | `Du.Abp.SqlSugar` | `Abp.SqlSugar.dll` | [SqlSugar](../src/Abp.SqlSugar/Abp.SqlSugar.csproj)，依赖 Extension 和 `Du.Abp [10.5.4]` |
 | `Du.Abp.Infrastructure` | `Abp.Infrastructure.dll` | [Infrastructure](../src/Abp.Infrastructure/Abp.Infrastructure.csproj)，依赖 Extension、SqlSugar、`Du.Abp.AspNetCore [10.5.4]` 和 `Du.Abp.EntityFrameworkCore [10.5.1]` |
 
-公共映射适配器继续使用原构造器。只有产品项目选择带日志工厂的构造器。两者提供同名程序集，一个宿主只加载其中一组。产品包的使用者应核对其所选引擎的使用条件。
+上述历史组合的公共映射适配器使用原构造器，产品项目选择带日志工厂的构造器。两者提供同名程序集，一个宿主只加载其中一组。产品包的使用者应核对其所选引擎的使用条件。
 
-`Abp.Extension` 保留在原私有生产仓。`CommonHelper` 的第三方来源和公开交接条件尚未解决。`ISettingsHelper` 和 [SettingService](../src/Abp.Infrastructure/Infrastructure/Settings/SettingService.cs) 依赖其类型转换、列表和枚举行为，不能直接删除。原包及依赖它的三个扩展目前使用本地源。现有公开框架包、公共 14.x 适配器和经典项目的默认构建不需要私有包。
+模板默认 Source 仍引用 AbpCore 的五个工程。现行制包从经典仓取得产品适配器、Web.Extension、SqlSugar 和 Infrastructure，另从私有仓导出 `Abp.Extension`。五包重建和 z106 试用从表中固定对象导出该扩展，服务补丁按核准清单取其代码。`Abp.Extension` 及依赖它的三个扩展使用本地源。现有公开框架包、公共 14.x 适配器和经典项目的默认构建不需要私有包。
+
+新线使用维护方已确认移交的 [CommonHelper](../src/Abp.Extension/Helpers/CommonHelper.cs)，保留原文件的来源说明。历史取件记录只适用于对应版本。验证 `ISettingsHelper` 和 [SettingService](../src/Abp.Infrastructure/Infrastructure/Settings/SettingService.cs) 时，须覆盖列表和枚举转换，以及在不同区域设置下写入再读回同一个值。
+
+**10.6 本地新线**已把五项可选扩展统一到经典仓 `src`，受控依赖使用同源工程或精确版本的 `Du.*` 包。映射只用 `Abp.AutoMapper`（包名 `Du.Abp.AutoMapper`），保留程序集和公共 API。旧组合仍按原锁恢复。实施条件见发行协调仓 `du.aspnetboilerplate` 的 `docs/maintenance/unified-framework-source.md`。
 
 ## 重建
 

@@ -29,11 +29,44 @@
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(DuR3AutoMapperCandidate)' != 'true'">
+  <ItemGroup Condition="'$(DuR3AutoMapperCandidate)' != 'true' and '$(DuUnified)' != 'true'">
     <ProjectReference Include="..\Abp\Abp.csproj" />
     <PackageReference Include="AutoMapper" Version="14.0.0" />
     <PackageReference Include="AutoMapper.Collection" Version="11.0.0" />
   </ItemGroup>
+
+  <PropertyGroup Condition="'$(DuUnified)' == 'true'">
+    <DefineConstants>$(DefineConstants);ABP_UNIFIED_AUTOMAPPER</DefineConstants>
+    <IsPackable Condition="'$(DuUnifiedPack)' != 'true'">false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(DuUnified)' == 'true'">
+    <ProjectReference Include="../Abp/Abp.csproj" Condition="'$(DuUnifiedPack)' != 'true'" />
+    <PackageReference Include="Du.Abp" Version="[$(DuUnifiedFrameworkVersion)]" Condition="'$(DuUnifiedPack)' == 'true'" />
+    <PackageReference Include="Du.AutoMapper" Version="[$(DuUnifiedEngineVersion)]" />
+    <PackageReference Include="Du.AutoMapper.Collection" Version="[$(DuUnifiedCollectionVersion)]" />
+  </ItemGroup>
+
+  <Target Name="CheckUnifiedAdapter" BeforeTargets="CollectPackageReferences;CoreCompile;GenerateNuspec"
+          Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or '$(DuUnifiedFrameworkVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)' != ''">
+    <Error Condition="'$(DuUnified)' != 'true' or '$(DuR3AutoMapperCandidate)' == 'true' or '$(DuR4Pack)' == 'true'"
+           Text="统一适配器要求 DuUnified=true，不能混用旧候选模式。" />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedFrameworkVersion)', '^10\.6\.0-preview\.1\.unified\.[0-9]{8}\.[1-9][0-9]*$'))"
+           Text="缺少或无效的 DuUnifiedFrameworkVersion。" />
+    <PropertyGroup>
+      <_DuAdapterDate>$([System.Text.RegularExpressions.Regex]::Match('$(DuUnifiedFrameworkVersion)', '[0-9]{8}').Value)</_DuAdapterDate>
+    </PropertyGroup>
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedEngineVersion)', '^16\.2\.0-unified\.$(_DuAdapterDate)\.[1-9][0-9]*$')) or
+                      !$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedCollectionVersion)', '^13\.0\.0-unified\.$(_DuAdapterDate)\.[1-9][0-9]*$'))"
+           Text="请显式指定同批 DuUnifiedEngineVersion 和 DuUnifiedCollectionVersion。" />
+    <Error Condition="'$(DuNextMajorPack)' == 'true' and ('$(DuUnifiedPack)' != 'true' or '$(DuNextMajorVersion)' != '$(DuUnifiedFrameworkVersion)')"
+           Text="适配器须与基础包同版制备。" />
+  </Target>
+
+  <Target Name="RequireUnifiedAdapterPack" BeforeTargets="GenerateNuspec" Condition="'$(DuUnified)' == 'true'">
+    <Error Condition="'$(DuUnifiedPack)' != 'true' or '$(PackageId)' != 'Du.Abp.AutoMapper' or '$(DuNextMajorPreflight)' != 'true'"
+           Text="请使用统一适配器的本地制包入口。" />
+  </Target>
 
   <ItemGroup Condition="'$(DuR3AutoMapperCandidate)' == 'true'">
     <PackageReference Include="Du.Abp" Version="[10.5.1-r2.1]" />

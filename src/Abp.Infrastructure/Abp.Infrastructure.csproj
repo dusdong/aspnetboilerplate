@@ -4,23 +4,41 @@
     <AssemblyName>Abp.Infrastructure</AssemblyName>
     <RootNamespace>Abp</RootNamespace>
     <PackageId>Du.Abp.Infrastructure</PackageId>
-    <PackageVersion>0.1.0-preview.2</PackageVersion>
+    <PackageVersion Condition="'$(DuUnified)' != 'true'">0.1.0-preview.2</PackageVersion>
     <Description>经典 ASP.NET Boilerplate 的租户设置、后台任务与版本服务。</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
     <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
     <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
   </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="Du.Abp.AspNetCore" Version="[10.5.4]" />
-    <PackageReference Include="Du.Abp.EntityFrameworkCore" Version="[10.5.1]" />
-    <PackageReference Include="Du.Abp.Extension" Version="[0.1.0-preview.2]" />
-    <ProjectReference Include="../Abp.SqlSugar/Abp.SqlSugar.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
     <EmbeddedResource Include="Localization/Infrastructure/Infrastructure-zh-CN.xml" />
     <EmbeddedResource Include="Localization/Infrastructure/Infrastructure.xml" />
     <None Update="README.md" Pack="true" PackagePath="/" />
     <None Include="ModuleZeroTemplate.LICENSE" Pack="true" PackagePath="/licenses/" />
   </ItemGroup>
-  <Import Project="../../nupkg/plastic-framework-extension.props" Condition="'$(PlasticFrameworkCandidate)' == 'true'" />
+  <ItemGroup Condition="'$(DuUnified)' != 'true'">
+    <PackageReference Include="Du.Abp.AspNetCore" Version="[10.5.4]" />
+    <PackageReference Include="Du.Abp.EntityFrameworkCore" Version="[10.5.1]" />
+    <PackageReference Include="Du.Abp.Extension" Version="[0.1.0-preview.2]" />
+    <ProjectReference Include="../Abp.SqlSugar/Abp.SqlSugar.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedPack)' != 'true'">
+    <ProjectReference Include="../Abp.AspNetCore/Abp.AspNetCore.csproj" />
+    <ProjectReference Include="../Abp.EntityFrameworkCore/Abp.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="../Abp.Extension/Abp.Extension.csproj" />
+    <ProjectReference Include="../Abp.SqlSugar/Abp.SqlSugar.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedPack)' == 'true'">
+    <PackageReference Include="Du.Abp.AspNetCore" Version="[$(DuUnifiedFrameworkVersion)]" />
+    <PackageReference Include="Du.Abp.EntityFrameworkCore" Version="[$(DuUnifiedFrameworkVersion)]" />
+    <PackageReference Include="Du.Abp.Extension" Version="[$(DuUnifiedExtensionVersion)]" />
+    <PackageReference Include="Du.Abp.SqlSugar" Version="[$(DuUnifiedExtensionVersion)]" />
+  </ItemGroup>
+  <Import Project="../../nupkg/plastic-framework-extension.props"
+          Condition="'$(DuUnified)' != 'true' and '$(PlasticFrameworkCandidate)' == 'true'" />
+  <Import Project="../../nupkg/unified-extensions.props"
+          Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or '$(DuUnifiedFrameworkVersion)$(DuUnifiedExtensionVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)' != ''" />
 </Project>

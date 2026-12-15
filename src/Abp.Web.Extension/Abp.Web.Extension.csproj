@@ -4,17 +4,31 @@
     <AssemblyName>Abp.Web.Extension</AssemblyName>
     <RootNamespace>Abp</RootNamespace>
     <PackageId>Du.Abp.Web.Extension</PackageId>
-    <PackageVersion>0.1.0-preview.2</PackageVersion>
+    <PackageVersion Condition="'$(DuUnified)' != 'true'">0.1.0-preview.2</PackageVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>经典 ASP.NET Boilerplate 的路由约定、日期绑定及控制器扩展。</Description>
     <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
     <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
     <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
   </PropertyGroup>
+
   <ItemGroup>
     <None Update="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DuUnified)' != 'true'">
     <PackageReference Include="Du.Abp.AspNetCore" Version="[10.5.4]" />
     <PackageReference Include="Du.Abp.Extension" Version="[0.1.0-preview.2]" />
   </ItemGroup>
-  <Import Project="../../nupkg/plastic-framework-extension.props" Condition="'$(PlasticFrameworkCandidate)' == 'true'" />
+  <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedPack)' != 'true'">
+    <ProjectReference Include="../Abp.AspNetCore/Abp.AspNetCore.csproj" />
+    <ProjectReference Include="../Abp.Extension/Abp.Extension.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedPack)' == 'true'">
+    <PackageReference Include="Du.Abp.AspNetCore" Version="[$(DuUnifiedFrameworkVersion)]" />
+    <PackageReference Include="Du.Abp.Extension" Version="[$(DuUnifiedExtensionVersion)]" />
+  </ItemGroup>
+  <Import Project="../../nupkg/plastic-framework-extension.props"
+          Condition="'$(DuUnified)' != 'true' and '$(PlasticFrameworkCandidate)' == 'true'" />
+  <Import Project="../../nupkg/unified-extensions.props"
+          Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or '$(DuUnifiedFrameworkVersion)$(DuUnifiedExtensionVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)' != ''" />
 </Project>

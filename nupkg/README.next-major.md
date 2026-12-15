@@ -1,5 +1,7 @@
 # 10.6.0-preview.1 候选制包
 
+仅制备不含映射的十个基础包时，使用[独立本地入口](README.base.md)。
+
 这个入口从同一干净的框架提交生产 `10.6.0-preview.1` 的十一对 `net10.0` 归档。需要 Python 3.11 或以上、仓库 `global.json` 锁定的 .NET SDK `10.0.405`，以及 `.NET` 与 `ASP.NET Core` 共享框架 `10.0.16`。制包使用协调仓 OpenSpec 变更 `align-framework-runtime-version-lines` 的候选映射，以及原归档保管的同目标签后 `core-baseline.json`。历史 `11.0.0-preview.1` 使用该批登记的框架提交、映射和实物独立复算。
 
 制包检出须保留 Git blob 的原字节。Git 状态干净时，`core.autocrlf=true` 仍可能把 LF 转为 CRLF，改变嵌入资源和 PDB 源码摘要。使用下列命令在首次检出前设置换行策略。将 `coordinator` 指向协调仓，将 `coordinator_commit` 设为记录本批框架 gitlink 的完整协调仓提交。为 `candidate_source` 和 `candidate_output` 选择开发卷上两个独立的新绝对路径。

@@ -1,0 +1,31 @@
+<Project>
+  <!-- 仅由集成入口显式导入，保留内部集成间的同批边，其余工程边取基础批次。 -->
+  <ItemGroup>
+    <PackageReference Include="@(ProjectReference->'Du.%(Filename)')" Version="[$(IntegrationBaseVersion)]" />
+    <PackageReference Update="Du.Abp.ZeroCore.OpenIddict" Version="[$(DuNextMajorVersion)]" />
+    <ProjectReference Remove="@(ProjectReference)" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(ObservabilityLine)' == 'Du'">
+    <PackageId>$(AssemblyName)</PackageId>
+    <IsPackable>true</IsPackable>
+    <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
+    <PackageIcon>abp_nupkg.png</PackageIcon>
+    <Authors>Du</Authors>
+    <Description>$(AssemblyName) 本地验证候选，禁止分发。</Description>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ObservabilityLine)' == 'Du'">
+    <PackageReference Update="Du.Abp;Du.Abp.AspNetCore" Version="[$(IntegrationBaseVersion)]" />
+    <None Include="../../LICENSE.md;../../nupkg/abp_nupkg.png;../../nupkg/inputs.json;../../nupkg/TERMS.txt"
+          Pack="true" PackagePath="/" />
+  </ItemGroup>
+  <!-- 此模块保留编译器生成的文档记录。使用稳定的文件名，嵌入实际生成字节。 -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Abp.Serilog'">
+    <TargetFrameworkMonikerAssemblyAttributesPath>$(IntermediateOutputPath)Abp.Serilog.FrameworkAttributes.cs</TargetFrameworkMonikerAssemblyAttributesPath>
+  </PropertyGroup>
+  <Target Name="EmbedSerilogGeneratedFiles" BeforeTargets="CoreCompile"
+          Condition="'$(MSBuildProjectName)' == 'Abp.Serilog'">
+    <ItemGroup>
+      <EmbeddedFiles Include="$(GeneratedGlobalUsingsFile);$(TargetFrameworkMonikerAssemblyAttributesPath);$(GeneratedAssemblyInfoFile)" />
+    </ItemGroup>
+  </Target>
+</Project>
