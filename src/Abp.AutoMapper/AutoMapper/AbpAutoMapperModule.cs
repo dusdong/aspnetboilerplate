@@ -44,7 +44,7 @@ public class AbpAutoMapperModule : AbpModule
             }
         };
 
-#if ABP_PLASTIC_AUTOMAPPER || ABP_UNIFIED_AUTOMAPPER
+#if ABP_UNIFIED_AUTOMAPPER
         var config = new MapperConfiguration(configurer, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
 #else
         var config = new MapperConfiguration(configurer);

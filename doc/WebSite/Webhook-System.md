@@ -1,5 +1,7 @@
 ### Introduction
 
+> **Du edition** · Review the [outbound delivery rules](../du/framework-changes.md#webhook-投递) when migrating existing subscriptions or configuring a custom HTTP handler.
+
 Webhooks are used to **inform** tenants of specific events. ASP.NET Boilerplate provides a **pub/sub** (publish/subscribe) based webhook system.
 
 

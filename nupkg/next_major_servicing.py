@@ -19,7 +19,7 @@ TOOLS = ("nupkg/pack-next-major.py", "nupkg/next_major_servicing.py", "nupkg/nex
          "nupkg/next_major_symbols.py", "nupkg/inspect-next-major.cs", "nupkg/README.next-major-package.md")
 PROBE = ("AutoMapperProbe.csproj", "ProbeModule.cs", "Program.cs", "Projection.cs", "projection-columns.json")
 BUILD_INPUTS = {"Directory.Build.props", "common.props", "configureawait.props", "NuGet.Config",
-                "global.json", "LICENSE.md", "nupkg/abp_nupkg.png", "nupkg/plastic-framework-extension.props"}
+                "global.json", "LICENSE.md", "nupkg/abp_nupkg.png"}
 
 
 def require(ok, message):
@@ -41,7 +41,8 @@ def git(*args, data=None):
 
 
 def check_source(name, digest):
-    if name.startswith(("src/", "test/")) or name in BUILD_INPUTS:
+    if (name.startswith(("src/", "test/")) or name in BUILD_INPUTS or
+            (name.startswith("nupkg/") and name.endswith(".props"))):
         require(checksum(exact(ROOT / name)) == digest, f"{name} 构建输入漂移")
 
 
@@ -78,8 +79,7 @@ def snapshot(destination, inventory, tools):
         require(sha1(b"blob %d\0" % len(source) + source).hexdigest() == blob and checksum(source) == old,
                 f"{name} 基线漂移")
         if old != new:
-            require((name.startswith(("src/", "test/")) and name.endswith(".csproj")) or
-                    name == "nupkg/plastic-framework-extension.props", f"不允许叠加 {name}")
+            require(name.startswith(("src/", "test/")) and name.endswith(".csproj"), f"不允许叠加 {name}")
             source = re.sub(rb'(<PackageReference (?:Include|Update)="(?:Microsoft|System)\.[^"]+" Version=")'
                             rb'10\.0\.(?:7|10|15)"', rb'\g<1>10.0.16"', source)
             require(checksum(source) == new, f"{name} 非核准版本叠加")

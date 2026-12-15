@@ -37,8 +37,6 @@
     <PackageReference Include="Du.Abp.Extension" Version="[$(DuUnifiedExtensionVersion)]" />
     <PackageReference Include="Du.Abp.SqlSugar" Version="[$(DuUnifiedExtensionVersion)]" />
   </ItemGroup>
-  <Import Project="../../nupkg/plastic-framework-extension.props"
-          Condition="'$(DuUnified)' != 'true' and '$(PlasticFrameworkCandidate)' == 'true'" />
   <Import Project="../../nupkg/unified-extensions.props"
           Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or '$(DuUnifiedFrameworkVersion)$(DuUnifiedExtensionVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)' != ''" />
 </Project>

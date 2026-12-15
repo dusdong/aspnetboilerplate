@@ -1,5 +1,7 @@
 ### Introduction
 
+> **Du edition** · For this fork, check the [Razor app-view defaults](../du/framework-changes.md#应用视图) and the optional [MVC extensions](../du/added-libraries.md#web-扩展).
+
 This document describes the ASP.NET Core integration for ASP.NET Boilerplate.
 The ASP.NET Core integration is implemented in the
 [Abp.AspNetCore](https://www.nuget.org/packages/Abp.AspNetCore) NuGet

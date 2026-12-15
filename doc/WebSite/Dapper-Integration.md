@@ -1,5 +1,7 @@
 ### Introduction
 
+> **Du edition** · Use `Du.Abp.Dapper` for the classic repository in this fork. See [package selection and API compatibility](../../src/Abp.Dapper/README.md) before following the upstream installation steps below.
+
 [Dapper](https://github.com/StackExchange/Dapper) is an
 object-relational mapper (ORM) for .NET.
 The [Abp.Dapper](https://www.nuget.org/packages/Abp.Dapper) package simply

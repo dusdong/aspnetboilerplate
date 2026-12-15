@@ -3,6 +3,7 @@
 from pathlib import Path
 import sys
 import unittest
+from xml.etree import ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pack_adapter as adapter
@@ -27,6 +28,36 @@ class AdapterTests(unittest.TestCase):
     def validate(self):
         return adapter.validate(self.plan, self.base, self.engine)
 
+    def test_single_adapter_project(self):
+        src = adapter.ROOT / "src"
+        owner = src / "Abp.AutoMapper" / "Abp.AutoMapper.csproj"
+        self.assertEqual(ET.parse(owner).findtext(".//AssemblyName"), "Abp.AutoMapper")
+        for project in src.rglob("*.csproj"):
+            if {"bin", "obj"}.intersection(project.relative_to(src).parts):
+                continue
+            with self.subTest(project=project.relative_to(src)):
+                xml = ET.parse(project)
+                packages = {node.text for node in xml.iter("PackageId")}
+                references = {node.get("Include") or node.get("Update") for node in xml.iter("PackageReference")}
+                for name in packages | references:
+                    if name and name.lower().startswith("du.abp.") and name.lower().endswith(".automapper"):
+                        self.assertEqual(name, adapter.ADAPTER)
+                if project == owner:
+                    continue
+                assemblies = {node.text.lower() for node in xml.iter("AssemblyName") if node.text}
+                self.assertNotIn("abp.automapper", assemblies | {project.stem.lower()})
+                self.assertNotIn(adapter.ADAPTER, packages)
+                for node in xml.iter("Compile"):
+                    path = node.get("Include", "").replace("\\", "/")
+                    self.assertNotIn("abp.automapper/", path.lower())
+
+    def test_extension_projects_only_import_shared_rules(self):
+        for name in ("Abp.Extension", "Abp.Infrastructure", "Abp.SqlSugar", "Abp.Web.Extension"):
+            with self.subTest(project=name):
+                xml = ET.parse(adapter.ROOT / "src" / name / (name + ".csproj"))
+                self.assertEqual([node.get("Project") for node in xml.iter("Import")],
+                                 ["../../nupkg/unified-extensions.props"])
+
     def test_only_required_upstream_packages(self):
         self.assertEqual(set(self.validate()), {"Du.Abp", "Du.AutoMapper", "Du.AutoMapper.Collection"})
         del self.mapping[adapter.COLLECTION]
@@ -46,7 +77,8 @@ class AdapterTests(unittest.TestCase):
                 self.validate()
 
     def test_reject_competing_external_providers(self):
-        for key in ("AutoMapper/16.2.0", "automapper.collection/13.0.0", "Du.Abp.Plastic.AutoMapper/1.0.0"):
+        for key in ("AutoMapper/16.2.0", "automapper.collection/13.0.0", "Du.Abp.Other.AutoMapper/1.0.0",
+                    "du.abp.legacy.automapper/1.0.0"):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "外部源"):
                 self.plan["archives"] = {key: "unexpected"}
                 self.validate()

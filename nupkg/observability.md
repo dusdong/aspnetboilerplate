@@ -1,5 +1,9 @@
 # 可选的日志与遥测工程
 
+10.6 统一构建的两件观测包采用[集成与观测制包入口](README.integrations.md)。宿主接入见[日志与遥测](../doc/du/added-libraries.md#日志与遥测)、[本地 Serilog](#本地-serilog) 和 [OTLP 接线](#otlp-接线)。
+
+## 10.5 组件验证
+
 在经典仓根目录使用 global.json 所列 SDK 和 Python 3，最后一个参数为全新目录。默认只用 nuget.org，也可以指定单一公开包镜像 `--source 绝对路径`。每次调用独占缓存、还原图和输出，核对框架身份后运行测试。
 
 ```sh
@@ -10,13 +14,13 @@ python3 -B nupkg/build-observability.py Du Both "$run/du-both"
 
 三个组合均可选择 Source（默认上游 10.5.1）、Original（上游 10.5.0）或 Du（10.5.4，Web.Common 10.5.1）。直接构建单工程可用 `dotnet build src/Abp.Serilog -p:ObservabilityLine=Source --artifacts-path "$run/log"`，遥测项目路径为 src/Abp.OpenTelemetry。调用方使用切面时需直接引用 AspectInjector 2.9.0，参见 [测试](../test/Observability.Tests/Program.cs)。两个项目均未加入默认解决方案，默认关闭制包。
 
-## 来源和边界
+### 来源和边界
 
 - Abp.Serilog 根据旧版 1.0.0.0 公开类型、属性默认值和调用结果独立实现。SQL 和 EF 异常仅保留类型、号码或操作，没有迁入旧展开器。测试检查经典模块发现和关闭远程导出时的本地管线。
 - Abp.OpenTelemetry 根据同版公开方法、织入特性和观测结果独立实现。Names.cs 由公开常量和枚举重建。只保留兼容名称，不授权采集对应信息。测试以真实监听器核对两个切面各触发一次。
 - 未复制旧项目、私有构建文件或上游示例。已在隔离测试宿主验证远程导出和探针，协调仓另在 macOS ARM64 验证了模板三种编排组合、独立回退和产品兼容副本。此处的测试命令仅覆盖组件。两工程是新版修复的唯一来源，原库仅保留旧线。未交付或获准外发，织入产物含本机符号路径。依赖含预发布的 Hangfire instrumentation，仅允许下述本地试验。
 
-## 显式本机制包与独立消费
+### 显式本机制包与独立消费
 
 只在经过审查的普通导出目录从根运行。候选使用经典仓基线 `17724930b205d27ae6ef86a69da29a01635f2ceb` 的 global.json、Directory.Build.props，按候选清单逐件叠加两个项目、测试及本节入口。不得从其他工作树、私有旧实现或未审目录取件。入口会收集两项目顶层所有 .cs，先核对文件白名单和摘要。批次与基线在 pack-observability.py 中固定，原始基线不包含候选。变更输入须另选空闲批号，不得用重制包替换已锁定的归档。
 

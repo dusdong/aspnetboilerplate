@@ -1,155 +1,62 @@
-# ASP.NET Boilerplate
+# ASP.NET Boilerplate · Du
 
-[下一主版本的构建、测试与制包](doc/next-major-build.md)
+**English** · [简体中文](README.zh-CN.md) · [Documentation](doc/README.md) · [Releases and installation](https://github.com/dusdong/du.aspnetboilerplate/releases)
 
-[![Build Status](https://github.com/aspnetboilerplate/aspnetboilerplate/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/aspnetboilerplate/aspnetboilerplate/actions/workflows/build-and-test.yml)
-[![NuGet](https://img.shields.io/nuget/v/Abp.svg?style=flat-square)](https://www.nuget.org/packages/Abp)
-[![MyGet (with prereleases)](https://img.shields.io/myget/abp-nightly/vpre/Abp.svg?style=flat-square)](https://aspnetboilerplate.com/Pages/Documents/Nightly-Builds)
-[![NuGet Download](https://img.shields.io/nuget/dt/Abp.svg?style=flat-square)](https://www.nuget.org/packages/Abp)
+This repository maintains **classic ASP.NET Boilerplate** for applications built on ASP.NET Core and EF Core. It contains the framework, Module Zero, optional libraries and their tests. The [Du release repository](https://github.com/dusdong/du.aspnetboilerplate) coordinates versions across repositories and publishes the `Du.*` packages.
 
-> ### 项目状态
->
-> 经典 ASP.NET Boilerplate 开源项目已结束活跃开发。上游提供缺陷修复和关键更新的截止日期为 **2026 年 5 月 12 日**。现有应用仍可继续使用该框架。上游建议新项目采用 [ABP Framework](https://abp.io/)。[上游公告](https://aspnetboilerplate.com/endofsupport)
->
-> ASP.NET Zero 仍在持续开发并提供支持。Volosoft 继续面向 ASP.NET Zero 用户，按需维护和发布该产品使用的经典 ASP.NET Boilerplate NuGet 包。[ASP.NET Zero 官方说明](https://aspnetzero.com/future)
->
-> 本 fork 对应的 `Du.*` NuGet 包由 Du ASP.NET Boilerplate 独立维护和发行。[维护与发行协调仓](https://github.com/dusdong/du.aspnetboilerplate)
+For example, an application can replace the original Dapper package with `Du.Abp.Dapper` and keep `using Abp.Dapper;`. The assembly remains `Abp.Dapper.dll`. Check the [migration notes](src/Abp.Dapper/README.md) before switching custom repositories or filters.
 
-## What is ABP?
+## Choose a starting point
 
-[ASP.NET Boilerplate](https://aspnetboilerplate.com) is a general purpose **application framework** specially designed for new modern web applications. It uses already **familiar tools** and implements **best practices** around them to provide you a **SOLID development experience**.
+| Goal | Where to start |
+| --- | --- |
+| Maintain a deployed application | Use the [v10.5.4 stable combination](https://github.com/dusdong/du.aspnetboilerplate/blob/main/docs/maintenance/r5-public-install.md). Its packages have different version numbers. |
+| Try the public .NET 10 preview | Follow the [10.6.0-preview.1 installation guide](https://github.com/dusdong/du.aspnetboilerplate/blob/main/docs/maintenance/framework-10.6-preview-public.md). This release contains 11 framework packages targeting `net10.0`. |
+| Use the extensions in this branch | Start with the [package guide](doc/du/package-guide.md). The unified builds and Dapper packages described here are local candidates. They require matching inputs. |
+| Learn classic ABP | Read about [modules](doc/WebSite/Module-System.md), [layered architecture](doc/WebSite/NLayer-Architecture.md), [multi-tenancy](doc/WebSite/Multi-Tenancy.md) and [Module Zero](doc/WebSite/Zero/Overall.md). |
 
-ASP.NET Boilerplate works with the latest **ASP.NET Core** & **EF Core** but also supports ASP.NET MVC 5.x & EF 6.x as well.
+Replace the original package reference when adopting its Du equivalent. Keep the existing CLR names. Check transitive references for duplicate providers of the same DLL. The [classic manual](doc/WebSite/Document-Index.md) uses upstream package names throughout.
 
-###### Modular Design
+## Libraries added in this fork
 
-Designed to be <a href="https://aspnetboilerplate.com/Pages/Documents/Module-System" target="_blank">**modular**</a> and **extensible**, ABP provides the infrastructure to build your own modules, too.
+| Capability | Package and entry point |
+| --- | --- |
+| Typed settings, paging, common mappings and background workers | [Du.Abp.Extension](src/Abp.Extension/AbpExtensionModule.cs) · `AbpExtensionModule` |
+| MVC conventions, date binding and JSON error handling | [Du.Abp.Web.Extension](src/Abp.Web.Extension/) · `AbpWebExtensionModule` |
+| SqlSugar repositories and unit of work integration | [Du.Abp.SqlSugar](src/Abp.SqlSugar/) · `AbpSqlSugarModule` |
+| Infrastructure settings, permissions, localization and application services | [Du.Abp.Infrastructure](src/Abp.Infrastructure/AbpInfrastructureModule.cs) · `AbpInfrastructureModule` |
+| Structured logging and request context | [Du.Abp.Serilog](src/Abp.Serilog/Logging.cs) · `SerilogConfigurer.Configure` |
+| Tracing and metrics | [Du.Abp.OpenTelemetry](src/Abp.OpenTelemetry/Setup.cs) · `AddOpenTelemetrySetup` |
+| Standalone Dapper mappings, predicates and SQL dialects | [Du.DapperExtensions](src/DapperExtensions/) · reference directly when using its API |
 
-###### Multi-Tenancy
+The [library guide](doc/du/added-libraries.md) covers registration and side effects.
 
-**SaaS** applications made easy! Integrated <a href="https://aspnetboilerplate.com/Pages/Documents/Multi-Tenancy" target="_blank">multi-tenancy</a> from database to UI.
+## Changes to classic behavior
 
-###### Well-Documented
+- **Dapper** combines the classic repository and EF integration with additional SQL helpers, paging and stored procedures. [Choosing the two mapping APIs](src/Abp.Dapper/README.md)
+- **EF Core** scopes query compilation to the active context. Review explicit compiled queries that rely on tenant or soft-delete filters, and check the EF Core 10 batch update signature. [Filter tests](test/Abp.EntityFrameworkCore.Tests/Tests/CompiledQueryFilter_Tests.cs)
+- **AutoMapper** uses one [ABP adapter](src/Abp.AutoMapper/) for both engine generations. Its NuGet ID is `Du.Abp.AutoMapper`. Existing code keeps `using Abp.AutoMapper;`. [Build and dependency options](nupkg/README.adapter.md)
+- **ASP.NET Core and Webhooks** disable the old Razor app-view loader by default and restrict outgoing webhook requests. Check [view loading](src/Abp.AspNetCore/AspNetCore/Configuration/AbpAppViewOptions.cs) and [delivery tests](test/Abp.Tests/Webhooks/WebhookOutboundProtection_Tests.cs) during upgrades.
 
-Comprehensive <a href="https://aspnetboilerplate.com/Pages/Documents" target="_blank">**documentation**</a> and quick start tutorials.
+See the [upgrade checklist](doc/du/framework-changes.md) for examples and compatibility tests. The detailed Du guides are in Simplified Chinese.
 
-## How It Works
+## Build from source
 
-Don't Repeat Yourself! ASP.NET Boilerplate automates common software development tasks by convention. You focus on your business code!
+Use the SDK pinned in [global.json](global.json) and run these commands from this repository's root.
 
-![ASP.NET Boilerplate](doc/img/abp-concerns.png)
+```sh
+dotnet --version
+dotnet restore Abp.sln -p:Configuration=Release -p:GeneratePackageOnBuild=false
+dotnet build Abp.sln -c Release --no-restore -p:GeneratePackageOnBuild=false
+dotnet test test/Abp.Dapper.Tests -c Release --no-build --no-restore
+dotnet test test/Abp.EntityFrameworkCore.Dapper.Tests -c Release --no-build --no-restore
+dotnet test test/Abp.EntityFrameworkCore.Tests -c Release --no-build --no-restore
+```
 
-See the <a href="https://aspnetboilerplate.com/Pages/Documents/Introduction" target="_blank">Introduction</a> document for more details.
+These commands build the default solution and test three data-access projects. Optional projects and package consumers have [separate build instructions](doc/du/package-guide.md). See the [full test procedure](doc/next-major-build.md) for platform requirements and result checks.
 
-## Layered Architecture
+## Project and community
 
-ABP provides a layered architectural model based on **Domain Driven Design** and provides a **SOLID** model for your application.
+[Upstream support for classic ABP](https://aspnetboilerplate.com/endofsupport) ended on May 12, 2026. Du maintains this fork independently. [ABP Framework](https://abp.io/) is a separate project. [ASP.NET Zero](https://aspnetzero.com/future) has its own support policy.
 
-![NLayer Architecture](doc/img/abp-nlayer-architecture.png)
-
-See the <a href="https://aspnetboilerplate.com/Pages/Documents/NLayer-Architecture" target="_blank">NLayer Architecture</a> document for more details.
-
-## Nuget Packages
-
-ASP.NET Boilerplate is distributed as NuGet packages.
-
-|Package|Status|
-|:------|:-----:|
-|Abp|[![NuGet version](https://badge.fury.io/nu/Abp.svg)](https://badge.fury.io/nu/Abp)|
-|Abp.AspNetCore|[![NuGet version](https://badge.fury.io/nu/Abp.AspNetCore.svg)](https://badge.fury.io/nu/Abp.AspNetCore)|
-|Abp.Web.Common|[![NuGet version](https://badge.fury.io/nu/Abp.Web.Common.svg)](https://badge.fury.io/nu/Abp.Web.Common)|
-|Abp.Web.Resources|[![NuGet version](https://badge.fury.io/nu/Abp.Web.Resources.svg)](https://badge.fury.io/nu/Abp.Web.Resources)|
-|Abp.EntityFramework.Common|[![NuGet version](https://badge.fury.io/nu/Abp.EntityFramework.Common.svg)](https://badge.fury.io/nu/Abp.EntityFramework.Common)|
-|Abp.EntityFramework|[![NuGet version](https://badge.fury.io/nu/Abp.EntityFramework.svg)](https://badge.fury.io/nu/Abp.EntityFramework)|
-|Abp.EntityFrameworkCore|[![NuGet version](https://badge.fury.io/nu/Abp.EntityFrameworkCore.svg)](https://badge.fury.io/nu/Abp.EntityFrameworkCore)|
-|Abp.NHibernate|[![NuGet version](https://badge.fury.io/nu/Abp.NHibernate.svg)](https://badge.fury.io/nu/Abp.NHibernate)|
-|[Du.Abp.Dapper](src/Abp.Dapper/README.md) / Du.DapperExtensions|10.6 本地候选，保留 Abp.Dapper.dll|
-|Abp.FluentMigrator|[![NuGet version](https://badge.fury.io/nu/Abp.FluentMigrator.svg)](https://badge.fury.io/nu/Abp.FluentMigrator)|
-|Abp.AspNetCore|[![NuGet version](https://badge.fury.io/nu/Abp.AspNetCore.svg)](https://badge.fury.io/nu/Abp.AspNetCore)|
-|Abp.AspNetCore.SignalR|[![NuGet version](https://badge.fury.io/nu/Abp.AspNetCore.SignalR.svg)](https://badge.fury.io/nu/Abp.AspNetCore.SignalR)|
-|Abp.AutoMapper|[![NuGet version](https://badge.fury.io/nu/Abp.AutoMapper.svg)](https://badge.fury.io/nu/Abp.AutoMapper)|
-|Abp.HangFire|[![NuGet version](https://badge.fury.io/nu/Abp.HangFire.svg)](https://badge.fury.io/nu/Abp.HangFire)|
-|Abp.HangFire.AspNetCore|[![NuGet version](https://badge.fury.io/nu/Abp.HangFire.AspNetCore.svg)](https://badge.fury.io/nu/Abp.HangFire.AspNetCore)|
-|Abp.Castle.Log4Net|[![NuGet version](https://badge.fury.io/nu/Abp.Castle.Log4Net.svg)](https://badge.fury.io/nu/Abp.Castle.Log4Net)|
-|Abp.RedisCache|[![NuGet version](https://badge.fury.io/nu/Abp.RedisCache.svg)](https://badge.fury.io/nu/Abp.RedisCache)|
-|Abp.RedisCache.ProtoBuf|[![NuGet version](https://badge.fury.io/nu/Abp.RedisCache.ProtoBuf.svg)](https://badge.fury.io/nu/Abp.RedisCache.ProtoBuf)|
-|Abp.MailKit|[![NuGet version](https://badge.fury.io/nu/Abp.MailKit.svg)](https://badge.fury.io/nu/Abp.MailKit)|
-|Abp.Quartz|[![NuGet version](https://badge.fury.io/nu/Abp.Quartz.svg)](https://badge.fury.io/nu/Abp.Quartz)|
-|Abp.TestBase|[![NuGet version](https://badge.fury.io/nu/Abp.TestBase.svg)](https://badge.fury.io/nu/Abp.TestBase)|
-|Abp.AspNetCore.TestBase|[![NuGet version](https://badge.fury.io/nu/Abp.AspNetCore.TestBase.svg)](https://badge.fury.io/nu/Abp.AspNetCore.TestBase)|
-|Abp.AspNetCore.OpenIddict|[![NuGet version](https://badge.fury.io/nu/Abp.AspNetCore.OpenIddict.svg)](https://badge.fury.io/nu/Abp.AspNetCore.OpenIddict)|
-
-# Module Zero
-
-## What is 'Module Zero'?
-
-This is an <a href="https://aspnetboilerplate.com/" target="_blank">ASP.NET Boilerplate</a> module integrated with Microsoft <a href="https://docs.microsoft.com/en-us/aspnet/identity/overview/getting-started/introduction-to-aspnet-identity" target="_blank">ASP.NET Identity</a>.
-
-Implements abstract concepts of ASP.NET Boilerplate framework:
-
-* <a href="https://aspnetboilerplate.com/Pages/Documents/Setting-Management" target="_blank">Setting store</a>
-* <a href="https://aspnetboilerplate.com/Pages/Documents/Audit-Logging" target="_blank">Audit log store</a>
-* <a href="https://aspnetboilerplate.com/Pages/Documents/Background-Jobs-And-Workers" target="_blank">Background job store</a>
-* <a href="https://aspnetboilerplate.com/Pages/Documents/Feature-Management" target="_blank">Feature store</a>
-* <a href="https://aspnetboilerplate.com/Pages/Documents/Notification-System" target="_blank">Notification store</a>
-* <a href="https://aspnetboilerplate.com/Pages/Documents/Authorization" target="_blank">Permission checker</a>
-
-Also adds common enterprise application features:
-
-* **<a href="https://aspnetboilerplate.com/Pages/Documents/Zero/User-Management" target="_blank">User</a>, <a href="https://aspnetboilerplate.com/Pages/Documents/Zero/Role-Management" target="_blank">Role</a> and <a href="https://aspnetboilerplate.com/Pages/Documents/Zero/Permission-Management" target="_blank">Permission</a>** management for applications that require authentication and authorization.
-* **<a href="https://aspnetboilerplate.com/Pages/Documents/Zero/Tenant-Management" target="_blank">Tenant</a> and <a href="https://aspnetboilerplate.com/Pages/Documents/Zero/Edition-Management" target="_blank">Edition</a>** management for SaaS applications.
-* **<a href="https://aspnetboilerplate.com/Pages/Documents/Zero/Organization-Units" target="_blank">Organization Units</a>** management.
-* **<a href="https://aspnetboilerplate.com/Pages/Documents/Zero/Language-Management" target="_blank">Language and localization</a> text** management.
-* **<a href="https://aspnetboilerplate.com/Pages/Documents/Zero/Identity-Server" target="_blank">Identity Server 4</a>** integration.
-
-Module Zero packages define entities and implement base domain logic for these concepts.
-
-## NuGet Packages
-
-### ASP.NET Core Identity Packages
-
-Packages integrated into <a href="https://docs.microsoft.com/en-us/aspnet/identity/overview/getting-started/introduction-to-aspnet-identity" target="_blank">ASP.NET Core Identity</a>.
-
-|Package|Status|
-|:------|:-----:|
-|Abp.ZeroCore|[![NuGet version](https://badge.fury.io/nu/Abp.ZeroCore.svg)](https://badge.fury.io/nu/Abp.ZeroCore)|
-|Abp.ZeroCore.EntityFrameworkCore|[![NuGet version](https://badge.fury.io/nu/Abp.ZeroCore.EntityFrameworkCore.svg)](https://badge.fury.io/nu/Abp.ZeroCore.EntityFrameworkCore)|
-
-### Shared Packages
-
-Shared packages between the Abp.ZeroCore.\* and Abp.Zero.\* packages.
-
-|Package|Status|
-|:------|:-----:|
-|Abp.Zero.Common|[![NuGet version](https://badge.fury.io/nu/Abp.Zero.Common.svg)](https://badge.fury.io/nu/Abp.Zero.Common)|
-|Abp.Zero.Ldap|[![NuGet version](https://badge.fury.io/nu/Abp.Zero.Ldap.svg)](https://badge.fury.io/nu/Abp.Zero.Ldap)|
-
-## Startup Templates
-
-You can create your project from startup templates to easily start with Module Zero:
-
-* <a href="https://aspnetboilerplate.com/Pages/Documents/Zero/Startup-Template-Angular" target="_blank">ASP.NET Core & Angular</a> based startup project.
-* <a href="https://aspnetboilerplate.com/Pages/Documents/Zero/Startup-Template-Core" target="_blank">ASP.NET Core MVC & jQuery</a> based startup project.
-* <a href="https://aspnetboilerplate.com/Pages/Documents/Zero/Startup-Template" target="_blank">ASP.NET Core MVC 5.x / AngularJS</a> based startup project.
-
-A screenshot of the ASP.NET Core based startup template:
-
-![](doc/img/module-zero-core-template-1.png)
-
-## Links
-
-* Web site & Documentation: https://aspnetboilerplate.com
-* Questions & Answers: https://stackoverflow.com/questions/tagged/aspnetboilerplate?sort=newest
-
-## Code of Conduct
-
-This project has adopted the code of conduct defined by the Contributor Covenant to clarify expected behavior in our community.
-For more information see the [.NET Foundation Code of Conduct](https://dotnetfoundation.org/code-of-conduct). 
-
-### .NET Foundation
-
-This project is supported by the [.NET Foundation](https://dotnetfoundation.org).
-
-## License
-
-[MIT](LICENSE.md).
+[Report an issue](https://github.com/dusdong/du.aspnetboilerplate/issues) · [Upstream contribution guide](CONTRIBUTING.md) · [Code of conduct](https://dotnetfoundation.org/code-of-conduct) · [MIT license](LICENSE.md)

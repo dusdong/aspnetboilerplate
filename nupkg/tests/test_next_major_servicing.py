@@ -72,13 +72,19 @@ class LocalTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "构建输入漂移"):
                 self.snapshot(name, actual=b"modified")
 
+    def test_package_props_cannot_be_overlaid_or_drift(self):
+        with self.assertRaisesRegex(ValueError, "不允许叠加"):
+            self.snapshot("nupkg/extra.props", overlay=True)
+        with self.assertRaisesRegex(ValueError, "构建输入漂移"):
+            self.snapshot("nupkg/extra.props", actual=b"modified")
+
     def test_tool_drift_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "工具漂移"):
             self.snapshot("src/Class.cs", drift_tool=True)
 
     def test_docs_and_unrelated_scripts_are_always_from_git(self):
         for name in ("README.md", "doc/WebSite/Introduction.md", "nupkg/README.next-major.md",
-                     "nupkg/pack-zero-trial.py", "nupkg/pack-observability.py"):
+                     "nupkg/pack-zero-integrations.py", "nupkg/pack-observability.py"):
             with self.subTest(name=name), TemporaryDirectory() as folder:
                 self.root = Path(folder).resolve()
                 self.assertEqual(self.snapshot(name, actual=b"modified"), b"tracked")

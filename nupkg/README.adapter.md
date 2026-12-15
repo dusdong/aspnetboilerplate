@@ -1,6 +1,10 @@
 # 10.6 统一映射适配器
 
-本地新线只从 `src/Abp.AutoMapper` 生成 `Du.Abp.AutoMapper`，程序集为 `Abp.AutoMapper`，根命名空间为 `Abp`。保留 14/11 默认构建与历史产品组合的独立入口。不要把两个适配器带入同一宿主。本批只限本地研发，禁止分发。
+经典框架只从 [Abp.AutoMapper.csproj](../src/Abp.AutoMapper/Abp.AutoMapper.csproj) 生成 `Abp.AutoMapper.dll`。NuGet 包名为 `Du.Abp.AutoMapper`，根命名空间为 `Abp`。两代引擎共用同一工程。本批只限本地研发，禁止分发。
+
+- 默认源码构建使用 AutoMapper 14 和 Collection 11。直接执行 `dotnet pack` 不出包。
+- 统一构建使用 Du.AutoMapper 16 和 Du.AutoMapper.Collection 13。制包使用下方的专用入口，由框架制包规则添加 `Du.` 前缀。
+- 从旧映射组合迁移时，按[调用方变更](../doc/du/framework-changes.md#automapper-适配器)同步切换扩展和引擎。仅在[复验历史五包](zero-extensions.md#重建)时使用原提交。
 
 ## 源码调试
 
@@ -12,7 +16,7 @@ dotnet build src/Abp.AutoMapper/Abp.AutoMapper.csproj -c Release --configfile "$
   -p:DuUnifiedEngineVersion="$engine" -p:DuUnifiedCollectionVersion="$collection"
 ```
 
-开发时使用 Abp 工程和精确 Du 映射包。引擎 16.2.0 需要带日志工厂的构造，模块沿用产品侧的 NullLoggerFactory。直接在应用里构造旧版 MapperConfiguration 的调用须另查。
+开发时使用 Abp 工程和精确 Du 映射包。引擎 16.2.0 需要带日志工厂的构造，模块使用 NullLoggerFactory。直接在应用里构造旧版 MapperConfiguration 的调用须另查。
 
 ## 独立制包
 

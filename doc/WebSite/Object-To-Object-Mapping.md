@@ -1,5 +1,7 @@
 ### Introduction
 
+> **Du edition** · Check the [adapter and engine combinations](../du/framework-changes.md#automapper-适配器) before selecting AutoMapper packages for this fork.
+
 It's common to map a similar object to another object. It's also
 tedious and repetitive since generally both objects (classes) may have the
 same/similar properties mapped to each other. Imagine a typical

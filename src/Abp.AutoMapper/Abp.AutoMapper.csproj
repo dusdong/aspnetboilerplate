@@ -7,7 +7,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <AssemblyName>Abp.AutoMapper</AssemblyName>
+    <!-- 框架制包规则从工程身份派生 Du 包名。普通源码构建不出包。 -->
     <PackageId>Abp.AutoMapper</PackageId>
+    <IsPackable>false</IsPackable>
+    <IsPackable Condition="'$(DuR3AutoMapperCandidate)' == 'true' or '$(DuR4Pack)' == 'true' or '$(DuNextMajorPack)' == 'true'">true</IsPackable>
     <PackageTags>asp.net;asp.net mvc;boilerplate;application framework;web framework;framework;domain driven design;automapper;object mapper</PackageTags>
     <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
     <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
@@ -63,8 +66,9 @@
            Text="适配器须与基础包同版制备。" />
   </Target>
 
-  <Target Name="RequireUnifiedAdapterPack" BeforeTargets="GenerateNuspec" Condition="'$(DuUnified)' == 'true'">
-    <Error Condition="'$(DuUnifiedPack)' != 'true' or '$(PackageId)' != 'Du.Abp.AutoMapper' or '$(DuNextMajorPreflight)' != 'true'"
+  <Target Name="CheckAdapterPackage" BeforeTargets="GenerateNuspec" Condition="'$(IsPackable)' == 'true'">
+    <Error Condition="'$(PackageId)' != 'Du.Abp.AutoMapper'" Text="经典映射适配器只允许使用 Du.Abp.AutoMapper 制包。" />
+    <Error Condition="'$(DuUnified)' == 'true' and ('$(DuUnifiedPack)' != 'true' or '$(DuNextMajorPreflight)' != 'true')"
            Text="请使用统一适配器的本地制包入口。" />
   </Target>
 

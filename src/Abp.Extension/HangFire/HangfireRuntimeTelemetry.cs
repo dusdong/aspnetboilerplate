@@ -12,10 +12,11 @@ using Hangfire.Storage;
 namespace Abp.HangFire;
 
 /// <summary>
-/// Hangjia Hangfire 统一指标。指标标签不得包含业务敏感数据。
+/// Hangfire 运行指标。指标标签不得包含业务敏感数据。
 /// </summary>
 public static class HangfireRuntimeTelemetry
 {
+    // 两个名称分别供现有指标订阅者和跨版本排队的任务使用，需保留原值。
     public const string MeterName = "Hangjia.Hangfire";
     internal const string EnqueuedAtParameter = "HangjiaEnqueuedAtUtc";
 

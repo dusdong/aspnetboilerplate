@@ -21,7 +21,7 @@
   </PropertyGroup>
 
   <Target Name="ValidateUnifiedExtension" BeforeTargets="CollectPackageReferences;PrepareForBuild;GenerateNuspec">
-    <Error Condition="'$(DuUnified)' != 'true' or '$(PlasticFrameworkCandidate)' == 'true' or
+    <Error Condition="'$(DuUnified)' != 'true' or
                       '$(FrameworkExtensionLine)' != '' or '$(DuNextMajorPack)' == 'true'"
            Text="统一扩展要求 DuUnified=true，不能与旧候选模式混用。" />
     <Error Condition="'$(DuUnifiedPack)' != '' and '$(DuUnifiedPack)' != 'false' and '$(DuUnifiedPack)' != 'true'"

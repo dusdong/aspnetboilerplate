@@ -87,6 +87,8 @@ python3 -B nupkg/pack-next-major.py mapping \
 
 ## 隔离的本地服务补丁
 
+以下命令按原批次的独立检出、工具及输入复验。当前工作树的补丁工具只允许叠加 `src` 和 `test` 下的工程版本。涉及旧构建属性的历史批次必须取回原工具，详见[历史复验](zero-extensions.md#重建)。
+
 `--servicing-input` 专用于未提交的工程版本叠加。它与 `--local-preflight` 互斥，产物禁止发行。Git 提交仅指向原 C# 源码。工程叠加、制包工具及离线源另由批准的输入 SHA-256 绑定。用全新绝对路径，禁止链接。候选一经冻结，任何实物变化都应另起版本。
 
 输入 JSON 的 `version` 为 `10.6.0-preview.1.servicing.20261214.2`。`archive` 指向协调仓归档的 10.6 映射。`inventory` 指向完整 Git 文件清单，键为仓库相对路径，值为改前、改后 SHA-256 数组，`inventorySha256` 固定其文件摘要。基线按固定 Git 树批量读取原始 blob。工作树只叠加已验版本、登记工具及本地禁止发行说明。编译源、测试源与构建输入逐件对账。其他文档和下游脚本的本地差异不参与制备。`tools` 按 `next_major_servicing.TOOLS` 的相对路径记录当前工具摘要，`consumerFiles` 按 `PROBE` 文件名记录协调仓 `validation/automapper` 摘要。`mirror` 是已验公开包的本地平面源，`mirrorHashes` 按小写 nupkg 文件名记录摘要。独立映射库仍使用签后原件。候选映射由 `next_major_servicing.mapping(archive_bytes, version)` 生成，保留原五核心契约基线与独立复用声明。

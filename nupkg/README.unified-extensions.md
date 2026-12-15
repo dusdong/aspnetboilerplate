@@ -13,7 +13,9 @@
 | Abp.SqlSugar | Abp、Abp.Extension |
 | Abp.Infrastructure | Abp.AspNetCore、Abp.EntityFrameworkCore、Abp.Extension、Abp.SqlSugar |
 
-开发模式按表使用 ProjectReference。独立制包指定 `DuUnifiedPack=true`，按版本精确取包。SqlSugar 选择已验证的 SqlSugarCore 5.1.4.216 和 SQLitePCLRaw.bundle_e_sqlite3 3.0.5。Infrastructure 注册控制器时需要宿主启用 AbpAspNetCoreModule 并提供 ASP.NET Core 服务，仅引入 NuGet 依赖不会替宿主配置这些服务。
+使用 `DuUnified=true` 调试源码时，四个工程按表使用 ProjectReference。不传统一参数时，Extension 仍引用本仓默认适配器和 Zero.Common 工程。其余三个可选工程依赖原有的 `Du.Abp.Extension [0.1.0-preview.2]`，需要提供该包及配套依赖。要从同一份框架源码调试四个扩展，使用下方统一构建命令。
+
+独立制包指定 `DuUnifiedPack=true`，按版本精确取包。SqlSugar 选择已验证的 SqlSugarCore 5.1.4.216 和 SQLitePCLRaw.bundle_e_sqlite3 3.0.5。Infrastructure 注册控制器时需要宿主启用 AbpAspNetCoreModule 并提供 ASP.NET Core 服务，仅引入 NuGet 依赖不会替宿主配置这些服务。
 
 在仅含批准输入的独立副本中执行，保留仓库布局、构建属性、资源和许可文件。源码副本与制包副本分开，独占 HOME、NuGet 缓存和输出。各版本从已核准的同批清单取值。配置文件清除继承源和回退目录，受控包仅映射到本批离线源。开发时源内只需两件 Du 映射包及外部依赖。制包前把十件基础、适配器和映射两包放入专用源，`feed` 指向该平面源。确认四个新 ID 与版本组合均未占用，制包期间不得改写上游。
 

@@ -1,5 +1,7 @@
 ### ABP Framework
 
+> **Du edition** · The classic manual uses upstream package names. See the [English overview](../../README.md), [中文指南](../README.md) and [package selection guide](../du/package-guide.md) for this fork.
+
 Overall
 
 -   [Introduction](Introduction.md)

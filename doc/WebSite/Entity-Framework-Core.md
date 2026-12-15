@@ -1,5 +1,7 @@
 ### Introduction
 
+> **Du edition** · Check [query filters and batch updates](../du/framework-changes.md#ef-core-查询与批量更新) before upgrading an application that uses compiled queries or custom EF Core services.
+
 The [Abp.EntityFrameworkCore](https://www.nuget.org/packages/Abp.EntityFrameworkCore)
 NuGet package is used to integrate the Entity Framework (EF) Core ORM
 framework. After installing this package, you need to also add a
