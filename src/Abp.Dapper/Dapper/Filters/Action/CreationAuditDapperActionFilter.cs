@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Abp.Configuration.Startup;
 using Abp.Domain.Entities;
 using Abp.Domain.Entities.Auditing;

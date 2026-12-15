@@ -4,6 +4,9 @@
     <AssemblyName>Abp.Extension</AssemblyName>
     <RootNamespace>Abp</RootNamespace>
     <PackageId>Du.Abp.Extension</PackageId>
+    <!-- 经典解决方案只编译源码，显式的统一制包模式才会打开打包。 -->
+    <IsPackable>false</IsPackable>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <Description>经典 ASP.NET Boilerplate 的设置转换、后台任务与通用扩展。</Description>
     <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
     <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
@@ -24,5 +27,6 @@
     <PackageReference Include="Du.Abp.Zero.Common" Version="[$(DuUnifiedFrameworkVersion)]" />
   </ItemGroup>
 
-  <Import Project="../../nupkg/unified-extensions.props" />
+  <Import Project="../../nupkg/unified-extensions.props"
+          Condition="'$(DuUnified)$(DuUnifiedPack)$(DuUnifiedFrameworkVersion)$(DuUnifiedExtensionVersion)$(PlasticFrameworkCandidate)$(FrameworkExtensionLine)$(DuNextMajorPack)' != ''" />
 </Project>

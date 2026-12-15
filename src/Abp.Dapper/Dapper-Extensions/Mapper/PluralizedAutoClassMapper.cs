@@ -15,7 +15,6 @@ namespace Abp.Dapper_Extensions.Mapper
             base.Table(Formatting.Pluralize(tableName));
         }
 
-        // Adapted from: http://mattgrande.wordpress.com/2009/10/28/pluralization-helper-for-c/
         public static class Formatting
         {
             private static readonly IList<string> Unpluralizables = new List<string> { "equipment", "information", "rice", "money", "species", "series", "fish", "sheep", "deer" };

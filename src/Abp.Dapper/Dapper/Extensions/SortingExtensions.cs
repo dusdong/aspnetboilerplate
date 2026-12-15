@@ -1,10 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
-using Abp.Dapper_Extensions;
-using Abp.Dapper_Extensions.Predicate;
+using DapperExtensions;
 using JetBrains.Annotations;
 
 namespace Abp.Dapper.Extensions
@@ -19,7 +18,7 @@ namespace Abp.Dapper.Extensions
             var sortList = new List<ISort>();
             sortingExpression.ToList().ForEach(sortExpression =>
             {
-                var sortProperty = DapperExtensionsReflectionHelper.GetProperty(sortExpression) as MemberInfo;
+                MemberInfo sortProperty = ReflectionHelper.GetProperty(sortExpression);
                 sortList.Add(new Sort { Ascending = ascending, PropertyName = sortProperty.Name });
             });
 

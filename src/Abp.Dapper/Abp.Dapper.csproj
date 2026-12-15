@@ -1,45 +1,23 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <Import Project="..\..\common.props" />
-  <Import Project="..\..\configureawait.props" />
-  
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../nupkg/dapper.props" />
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <AssemblyName>Abp.Dapper</AssemblyName>
-    <PackageId>Abp.Dapper</PackageId>
-    <PackageTags>asp.net;asp.net mvc;boilerplate;application framework;web framework;framework;domain driven design;Dapper;ORM</PackageTags>
-    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
-    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
-    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
-    <GeneratePackageOnBuild>False</GeneratePackageOnBuild>
+    <Description>经典 ABP 与业务项目共用的 Dapper 仓储、映射与 SQL 辅助方法。</Description>
+    <AssemblyVersion>10.5.1.0</AssemblyVersion>
     <RootNamespace>Abp</RootNamespace>
-    <Description>Abp.Dapper</Description>
   </PropertyGroup>
-
-  <PropertyGroup Condition="'$(DuDapperCandidate)' == 'true'">
-    <PackageId>Du.Abp.Dapper</PackageId>
-    <PackageVersion>0.1.0-preview.2</PackageVersion>
-    <PackageProjectUrl>https://github.com/dusdong/du.aspnetboilerplate</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/dusdong/aspnetboilerplate</RepositoryUrl>
-    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-  </PropertyGroup>
-
+  <ItemGroup Condition="'$(DuDapperPack)' != 'true'">
+    <ProjectReference Include="../Abp/Abp.csproj" />
+    <ProjectReference Include="../Abp.Extension/Abp.Extension.csproj" />
+    <ProjectReference Include="../DapperExtensions/DapperExtensions.csproj" PrivateAssets="compile;contentfiles;build;analyzers" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DuDapperPack)' == 'true'">
+    <PackageReference Include="Du.Abp" Version="[10.6.0-preview.1.unified.20261215.1]" />
+    <PackageReference Include="Du.Abp.Extension" Version="[0.2.0-preview.unified.20261215.6]" />
+    <PackageReference Include="Du.DapperExtensions" PrivateAssets="compile;contentfiles;build;analyzers" Version="[$(PackageVersion)]" />
+  </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Abp\Abp.csproj" Condition="'$(DuDapperCandidate)' != 'true'" />
-    <PackageReference Include="Du.Abp" Version="[10.5.4]" Condition="'$(DuDapperCandidate)' == 'true'" />
-    <PackageReference Include="Dapper" Version="2.1.79" />
-    <PackageReference Include="System.Data.Common" Version="4.3.0" />
-    <PackageReference Include="System.Text.RegularExpressions" Version="4.3.1" />
     <PackageReference Include="Slapper.AutoMapper" Version="2.0.5" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' != 'net461' and '$(TargetFramework)' != 'net461'">
     <PackageReference Include="Oracle.ManagedDataAccess.Core" Version="23.26.300" />
-    <PackageReference Include="System.Reflection.Emit" Version="4.7.0" />
+    <PackageReference Include="Dapper" Version="2.1.79" />
   </ItemGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' == 'net461' and '$(OSTYPE)' != 'linux-gnu' and '$(OSTYPE)' != 'darwin18'">
-    <PackageReference Include="Oracle.ManagedDataAccess" version="19.28.0" targetFramework="net461" />
-  </ItemGroup>
-
 </Project>

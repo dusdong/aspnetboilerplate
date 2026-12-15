@@ -5,8 +5,7 @@ using System.Linq.Expressions;
 namespace Abp.Dapper.Expressions
 {
     /// <summary>
-    ///     Reference
-    ///     From:http://blogs.msdn.com/b/mattwar/archive/2007/08/01/linq-building-an-iqueryable-provider-part-iii.aspx
+    ///     在生成 SQL 前计算不依赖查询参数的子表达式。
     /// </summary>
     internal class Evaluator
     {

@@ -1,6 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Data.Common;
+using Dapper;
+using Abp.Data.Pagination;
+using Abp.SQLHelper;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -241,7 +245,8 @@ namespace Abp.Dapper.Repositories
         /// <summary>
         /// 执行指定命令并将超时交给数据库驱动。自定义仓储可覆写以支持显式超时。
         /// </summary>
-        int Execute([NotNull] string query, [CanBeNull] object parameters, CommandType? commandType, int? commandTimeout)
+        [OverloadResolutionPriority(-1)]
+        int Execute([NotNull] string query, [CanBeNull] object parameters = null, CommandType? commandType = null, int? commandTimeout = null)
         {
             if (commandTimeout.HasValue)
             {
@@ -274,7 +279,7 @@ namespace Abp.Dapper.Repositories
         /// 使用显式命令超时执行 SQL。四个实参均为必填，未指定类型的 default 保留原取消重载的解析。
         /// </summary>
         [OverloadResolutionPriority(-1)]
-        Task<int> ExecuteAsync([NotNull] string query, [CanBeNull] object parameters, CommandType? commandType, int? commandTimeout)
+        Task<int> ExecuteAsync([NotNull] string query, [CanBeNull] object parameters = null, CommandType? commandType = null, int? commandTimeout = null)
         {
             return ExecuteAsync(query, parameters, commandType, commandTimeout, CancellationToken.None);
         }
@@ -422,5 +427,161 @@ namespace Abp.Dapper.Repositories
         /// <returns></returns>
         [NotNull]
         Task DeleteAsync([NotNull] Expression<Func<TEntity, bool>> predicate);
+
+        // 原有第三方实现只需提供经典契约。内置仓储覆盖所有扩展，避免给旧实现增加抽象成员。
+        private static NotSupportedException Unsupported([CallerMemberName] string operation = null)
+            => new($"此仓储未实现 {operation}。");
+
+        DbConnection GetConnection() => throw Unsupported();
+
+        IEnumerable<IDictionary<string, object>> QueryData(string query, object parameters = null)
+            => throw Unsupported();
+
+        /// <summary>
+        ///     使用取消令牌异步查询实体集合。
+        /// </summary>
+        /// <param name="query">SQL 查询语句。</param>
+        /// <param name="parameters">查询参数。</param>
+        /// <param name="cancellationToken">取消令牌。</param>
+        /// <returns>实体集合任务。</returns>
+        [NotNull]
+        Task<IEnumerable<TEntity>> QueryAsync(
+            [NotNull] string query,
+            [CanBeNull] object parameters,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return QueryAsync(query, parameters);
+        }
+
+        /// <summary>
+        ///     使用取消令牌异步查询指定类型的集合。
+        /// </summary>
+        /// <typeparam name="TAny">返回类型。</typeparam>
+        /// <param name="query">SQL 查询语句。</param>
+        /// <param name="parameters">查询参数。</param>
+        /// <param name="cancellationToken">取消令牌。</param>
+        /// <returns>指定类型的集合任务。</returns>
+        [NotNull]
+        Task<IEnumerable<TAny>> QueryAsync<TAny>(
+            [NotNull] string query,
+            [CanBeNull] object parameters,
+            CancellationToken cancellationToken) where TAny : class
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return QueryAsync<TAny>(query, parameters);
+        }
+
+        void Insert(IEnumerable<TEntity> entities)
+        {
+            foreach (var entity in entities) Insert(entity);
+        }
+
+        void InsertBulk(IEnumerable<TEntity> entities) => throw Unsupported();
+
+        TPrimaryKey InsertAndGetId(TEntity entity, bool setIdentityInsertOn)
+            => setIdentityInsertOn ? throw Unsupported() : InsertAndGetId(entity);
+
+        #region 扩展
+
+        string GetTableName() => throw Unsupported();
+
+        Sql GetSelect() => throw Unsupported();
+
+        Sql GetSelect(string sql, params object[] args) => throw Unsupported();
+
+        Sql GetSelectBy(string selectBy) => throw Unsupported();
+
+        Sql GetSelectBy(string selectBy, string sql, params object[] args) => throw Unsupported();
+
+        List<TEntity> GetList(Sql sql) => throw Unsupported();
+
+        List<TEntity> GetList(string sql = "", params object[] args) => throw Unsupported();
+
+        List<TAny> GetList<TAny>(string sql) => throw Unsupported();
+
+        List<TAny> GetList<TAny>(Sql sql) => throw Unsupported();
+
+        List<TAny> GetList<TAny>(string columns, string sql, params object[] args) => throw Unsupported();
+
+        List<TAny> GetList<TAny>(string columns, Sql sql) => throw Unsupported();
+
+        IEnumerable<IDictionary<string, object>> GetData(Sql sql) => throw Unsupported();
+
+        IEnumerable<IDictionary<string, object>> GetData(string sql, params object[] args) => throw Unsupported();
+
+        TEntity SingleOrDefault(Sql sql) => throw Unsupported();
+
+        TEntity SingleOrDefault(string sql, params object[] args) => throw Unsupported();
+
+        TAny SingleOrDefault<TAny>(string sql, params object[] args) => throw Unsupported();
+
+        TAny SingleOrDefault<TAny>(Sql sql) => throw Unsupported();
+
+        TAny SingleOrDefault<TAny>(string columns, string sql, params object[] args) => throw Unsupported();
+
+        TAny SingleOrDefault<TAny>(string columns, Sql sql) => throw Unsupported();
+
+        Page<TEntity> GetPage(int pageIndex, int pageSize, string sql, string orderBy, params object[] args) => throw Unsupported();
+
+        Page<TEntity> GetPage(int pageIndex, int pageSize, Sql sql, string orderBy) => throw Unsupported();
+
+        Page<TAny> GetPage<TAny>(int pageIndex, int pageSize, string tableName, string selectColumns, string sql, string orderBy, params object[] args) => throw Unsupported();
+
+        Page<TAny> GetPage<TAny>(int pageIndex, int pageSize, string tableName, string selectColumns, Sql sql, string orderBy) => throw Unsupported();
+
+        Page<TAny> GetPage<TAny>(int pageIndex, int pageSize, string tableName, Sql sql, string orderBy) => throw Unsupported();
+
+        int Count(string sql, params object[] args) => throw Unsupported();
+
+        int Count(string tableName, Sql sql) => throw Unsupported();
+
+        int Count(Sql sql) => throw Unsupported();
+
+        int Count() => throw Unsupported();
+
+        TResult Sum<TResult>(string sumBy) => throw Unsupported();
+
+        TResult Sum<TResult>(string tableName, string sumBy, Sql sql) => throw Unsupported();
+
+        TResult Sum<TResult>(string sumBy, Sql sql) => throw Unsupported();
+
+        TResult Sum<TResult>(string sumBy, string sql, params object[] args) => throw Unsupported();
+
+        TResult Min<TResult>(string minBy) => throw Unsupported();
+
+        TResult Min<TResult>(string minBy, Sql sql) => throw Unsupported();
+
+        TResult Min<TResult>(string minBy, string sql, params object[] args) => throw Unsupported();
+
+        TResult Max<TResult>(string maxBy) => throw Unsupported();
+
+        TResult Max<TResult>(string maxBy, Sql sql) => throw Unsupported();
+
+        TResult Max<TResult>(string maxBy, string sql, params object[] args) => throw Unsupported();
+
+        void Update(string sql, params object[] args) => throw Unsupported();
+
+        void Update(Sql sql) => throw Unsupported();
+
+        void Delete() => throw Unsupported();
+
+        void Delete(string sql, params object[] args) => throw Unsupported();
+
+        void Delete(Sql sql) => throw Unsupported();
+
+        void ExecuteStoredProcedure(string storedProcedure, DynamicParameters parameters, int? commandTimeout = null) => throw Unsupported();
+
+        Task ExecuteStoredProcedureAsync(string storedProcedure, DynamicParameters parameters, int? commandTimeout = null) => throw Unsupported();
+
+        List<TAny> ExecuteStoredProcedure<TAny>(string storedProcedure, DynamicParameters parameters, int? commandTimeout = null) => throw Unsupported();
+
+        Task<List<TAny>> ExecuteStoredProcedureAsync<TAny>(string storedProcedure, DynamicParameters parameters, int? commandTimeout = null) => throw Unsupported();
+
+        void ExecuteStoredProcedure(string storedProcedure, int? commandTimeout = null) => throw Unsupported();
+
+        Task ExecuteStoredProcedureAsync(string storedProcedure, int? commandTimeout = null) => throw Unsupported();
+
+        #endregion
     }
 }

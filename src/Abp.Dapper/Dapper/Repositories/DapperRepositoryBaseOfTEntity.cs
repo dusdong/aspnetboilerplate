@@ -1,4 +1,4 @@
-﻿using Abp.Data;
+using Abp.Data;
 using Abp.Domain.Entities;
 
 namespace Abp.Dapper.Repositories

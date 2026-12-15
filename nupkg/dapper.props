@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageVersion>0.2.0-preview.business.20261215.7</PackageVersion>
+    <AssemblyName>$(MSBuildProjectName)</AssemblyName>
+    <PackageId>Du.$(MSBuildProjectName)</PackageId>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <IsPackable>false</IsPackable>
+    <IsPackable Condition="'$(DuDapperPack)' == 'true'">true</IsPackable>
+  </PropertyGroup>
+  <Target Name="CheckDapperPackage" BeforeTargets="CollectPackageReferences;PrepareForBuild;Pack">
+    <Error Condition="'$(DuDapperCandidate)' == 'true'" Text="旧试制入口已停用，请按 10.6 的两包顺序制备。" />
+    <Error Condition="'$(DuDapperPack)' == 'true' and ('$(PackageId)' != 'Du.$(MSBuildProjectName)' or '$(PackageVersion)' != '0.2.0-preview.business.20261215.7' or '$(TargetFramework)' != 'net10.0')"
+           Text="Dapper 的包名、目标或批次不符。" />
+  </Target>
+</Project>

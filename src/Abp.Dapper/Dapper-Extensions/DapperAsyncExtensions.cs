@@ -356,7 +356,6 @@ namespace Abp.Dapper_Extensions
 
         /// <summary>
         /// Generates a COMB Guid which solves the fragmented index issue.
-        /// See: http://davybrion.com/blog/2009/05/using-the-guidcomb-identifier-strategy
         /// </summary>
         public static async Task<Guid> GetNextGuid()
         {

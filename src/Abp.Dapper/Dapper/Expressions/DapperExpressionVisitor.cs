@@ -187,7 +187,7 @@ namespace Abp.Dapper.Expressions
                         throw new NotSupportedException($"The method '{node}' is not supported");
                 }
 
-                // this is a PropertyExpression but as it's internal, to use, we cast to the base MemberExpression instead (see http://social.msdn.microsoft.com/Forums/en-US/ab528f6a-a60e-4af6-bf31-d58e3f373356/resolving-propertyexpressions-and-fieldexpressions-in-a-custom-linq-provider)
+                // 内部属性表达式通过公开的 MemberExpression 基类访问。
                 _processedProperty = node.Object;
                 var me = _processedProperty as MemberExpression;
 

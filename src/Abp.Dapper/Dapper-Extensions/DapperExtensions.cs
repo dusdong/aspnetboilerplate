@@ -18,6 +18,8 @@ namespace Abp.Dapper_Extensions
         private static IDapperImplementor _instance;
         private static IDapperExtensionsConfiguration _configuration;
 
+        internal static ISqlGenerator CreateGenerator() => new SqlGeneratorImpl(_configuration);
+
         /// <summary>
         /// Gets or sets the default class mapper to use when generating class maps. If not specified, AutoClassMapper<T> is used.
         /// DapperExtensions.Configure(Type, IList<Assembly>, ISqlDialect) can be used instead to set all values at once
@@ -105,11 +107,12 @@ namespace Abp.Dapper_Extensions
         {
             _instance = null;
             _configuration = configuration;
+            RepositoryMapping.Configure(configuration);
         }
 
         static DapperExtensions()
         {
-            Configure(typeof(AutoClassMapper<>), new List<Assembly>(), new SqlServerDialect());
+            _configuration = new DapperExtensionsConfiguration(typeof(AutoClassMapper<>), new List<Assembly>(), new SqlServerDialect());
         }
 
         /// <summary>
@@ -397,7 +400,6 @@ namespace Abp.Dapper_Extensions
 
         /// <summary>
         /// Generates a COMB Guid which solves the fragmented index issue.
-        /// See: http://davybrion.com/blog/2009/05/using-the-guidcomb-identifier-strategy
         /// </summary>
         public static Guid GetNextGuid()
         {
@@ -441,7 +443,6 @@ namespace Abp.Dapper_Extensions
         /// <summary>
         /// Returns the name of the database table based on mappings done with POCO.
         /// Generic <T> is POCO class.
-        /// See: https://stackoverflow.com/a/49321116/5779732
         /// </summary>
         public static string GetTableName<T>()
         {
@@ -452,7 +453,6 @@ namespace Abp.Dapper_Extensions
         /// Returns the name of the database column based on mappings done with POCO.
         /// 'propertyName' is name of the property in POCO for which the column name should be returned.
         /// Generic <T> is POCO class.
-        /// See: https://stackoverflow.com/a/49321116/5779732
         /// </summary>
         public static string GetColumnName<T>(string propertyName)
         {
