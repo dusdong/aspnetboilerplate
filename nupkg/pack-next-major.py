@@ -19,6 +19,8 @@ SOURCE = "https://api.nuget.org/v3/index.json"
 SDK = "10.0.405"
 RUNTIME = "10.0.16"
 PREFLIGHT_MARKER = "本地制包预验。该归档仅用于验证工作树中的制包工具，不得发行。"
+INTERNAL = "internal-production"
+INTERNAL_NOTICE = "公司内部生产候选，供同一主体自有系统内部构建、部署、备份与恢复。当前流程不授权外发或跨主体交付。第三方和开源许可下的已有权利不变。符号按源码管理。"
 TOOL_INPUTS = ("nupkg/pack-next-major.py", "nupkg/next-major-candidate.targets",
                "nupkg/README.next-major-package.md", "nupkg/inspect-next-major.cs", "nupkg/next_major_symbols.py")
 PREFLIGHT_PATHS = {*TOOL_INPUTS, "nupkg/README.next-major.md", "doc/next-major-build.md"}
@@ -30,6 +32,19 @@ PROPERTIES = ("PackageId", "PackageVersion", "AssemblyName", "RootNamespace", "T
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def verify_notice(metadata, internal, preflight):
+    notes = metadata.findall("{*}releaseNotes")
+    if internal:
+        require(not preflight and len(notes) == 1 and notes[0].text == INTERNAL_NOTICE and
+                metadata.find("{*}icon") is None and metadata.find("{*}iconUrl") is None and
+                not any(marker in "".join(metadata.itertext()) for marker in
+                        ("本地验证候选", "预验", "仅限内部评估", "禁止分发", "不得发行")), "内部用途声明不符")
+    else:
+        require(not any(item.text == INTERNAL_NOTICE for item in notes) and
+                (metadata.findtext("{*}releaseNotes") == PREFLIGHT_MARKER) == preflight,
+                "本地预验标记与制包模式不符")
 
 
 def digest(path):
@@ -243,8 +258,8 @@ class Pack:
                         and repository is not None and repository.attrib == {
                             "type": "git", "url": REPOSITORY, "branch": self.options.branch, "commit": self.commit,
                         }, f"{archive.filename}: 包 ID、版本或仓库元数据不符")
-                require((metadata.findtext("{*}releaseNotes") == PREFLIGHT_MARKER) == self.options.local_preflight,
-                        f"{archive.filename}: 本地预验标记与制包模式不符")
+                internal = getattr(self.options, "purpose", None) == INTERNAL
+                verify_notice(metadata, internal, self.options.local_preflight)
                 groups = metadata.findall("{*}dependencies/{*}group")
                 require(len(groups) == 1 and groups[0].get("targetFramework") == TFM,
                         f"{archive.filename}: 依赖目标不符")
@@ -260,10 +275,15 @@ class Pack:
             metadata = nuspec(package, main_entries)
             license_file = metadata.find("{*}license")
             require(license_file is not None and license_file.attrib == {"type": "file"} and license_file.text == "LICENSE.md"
-                    and metadata.findtext("{*}icon") == "abp_nupkg.png" and metadata.findtext("{*}readme") == "README.md",
-                    f"{package_id}: 许可、图标或说明元数据不符")
-            for member, source in (("LICENSE.md", "LICENSE.md"), ("abp_nupkg.png", "nupkg/abp_nupkg.png"),
-                                   ("README.md", "nupkg/README.next-major-package.md")):
+                    and metadata.findtext("{*}readme") == "README.md", f"{package_id}: 许可或说明元数据不符")
+            documents = {"LICENSE.md": "LICENSE.md", "README.md": "nupkg/README.next-major-package.md"}
+            if internal:
+                require(INTERNAL_NOTICE in package.read("README.md").decode() and
+                        "abp_nupkg.png" not in main_entries + symbol_entries, f"{package_id}: 内部说明或图标不符")
+            else:
+                require(metadata.findtext("{*}icon") == "abp_nupkg.png", f"{package_id}: 图标元数据不符")
+                documents["abp_nupkg.png"] = "nupkg/abp_nupkg.png"
+            for member, source in documents.items():
                 require(package.read(member) == (self.projects / source).read_bytes(), f"{package_id}: {member} 的字节不符")
             dll = stage / f"{name}.dll"
             pdb = stage / f"{name}.pdb"

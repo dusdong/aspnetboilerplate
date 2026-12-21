@@ -91,4 +91,5 @@
       <FileWrites Include="$(_DuR5AppViewReleaseReadme)" />
     </ItemGroup>
   </Target>
+  <Import Project="..\Abp\BaseBuild.props" />
 </Project>

@@ -12,6 +12,7 @@ import sys
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from pack_base import check_purpose, check_upstream, purpose_fields
 from pack_base import BasePack, PROJECTS, TOOLS, ROOT, check_mirror, pack, require, verify_origin
 
 INTEGRATIONS = ("Abp.ZeroCore.OpenIddict", "Abp.ZeroCore.OpenIddict.EntityFrameworkCore",
@@ -19,6 +20,7 @@ INTEGRATIONS = ("Abp.ZeroCore.OpenIddict", "Abp.ZeroCore.OpenIddict.EntityFramew
                 "Abp.HangFire.AspNetCore", "Abp.RedisCache", "Abp.HtmlSanitizer")
 OBSERVABILITY = ("Abp.Serilog", "Abp.OpenTelemetry")
 EXTRA_TOOLS = ("nupkg/pack_integrations.py", "nupkg/integrations.targets")
+MIT_TARGETS = "nupkg/integrations.mit14.targets"
 
 
 def checked(path, digest):
@@ -30,13 +32,22 @@ def checked(path, digest):
 
 def validate(plan, base):
     source = base["source"]
+    check_upstream(plan, source)
+    if purpose_fields(plan):
+        require(plan["version"].split(".")[-2] == base["version"].split(".")[-2], "内部用途日期不符")
     require(source["mode"] == "local-base" and source["publicRelease"] is False and
             source["tfm"] == pack.TFM and source["sdk"] == pack.SDK and
             all(source[k] == plan[k] for k in ("commit", "tree", "branch")) and
             source["version"] == base["version"] and
             re.fullmatch(r"10\.6\.0-preview\.1\.unified\.[0-9]{8}\.[1-9][0-9]*", base["version"]),
             "基础批次不符")
-    require(set(plan["tools"]) == set(TOOLS + EXTRA_TOOLS) and
+    mit = plan.get("mapperLine") == "Mit14"
+    require(("mapperLine" not in plan or mit) and mit == ("worktree" in plan), "集成路线与工作树模式不符")
+    if mit:
+        require(source.get("inputMode") == "worktree" and source.get("commitRole") == "baseline"
+                and source.get("repository") == pack.REPOSITORY, "Mit14 基础来源不符")
+    tools = TOOLS + EXTRA_TOOLS + ((MIT_TARGETS,) if mit else ())
+    require(set(plan["tools"]) == set(tools) and
             source["inputs"] == {k: plan["tools"][k] for k in TOOLS}, "上游工具不符")
     require(set(base["packages"]) == {"Du." + n for n in PROJECTS}, "基础包集合不符")
     require(re.fullmatch(r"0\.2\.0-preview\.unified\.[0-9]{8}\.[1-9][0-9]*", plan["version"]),
@@ -58,7 +69,10 @@ def validate(plan, base):
             and not pack.framework_id(k.split("/")[0]) for k in external), "外部解析清单不符")
 
 
-def export(folder, commit, names):
+INTERNAL_TERMS = "nupkg/TERMS.internal-production.txt"
+
+
+def exporter_for(names, purpose=None):
     # 只在独立加载的导出器内选择源码目录，保留基础入口的原表和逐 blob 检查。
     spec = importlib.util.spec_from_file_location("integration_export", ROOT / "nupkg/pack_base.py")
     exporter = importlib.util.module_from_spec(spec)
@@ -66,12 +80,35 @@ def export(folder, commit, names):
     exporter.PROJECTS = names
     if names == OBSERVABILITY:
         exporter.INPUTS = tuple(p for p in exporter.INPUTS if p not in
-                                ("common.props", "configureawait.props", "LICENSE.md")) + ("nupkg/TERMS.txt",)
-    return exporter.export_source(folder, commit)
+                                ("common.props", "configureawait.props", "LICENSE.md")) + (INTERNAL_TERMS if purpose else "nupkg/TERMS.txt",)
+    return exporter
+
+
+def export(destination, commit, names):
+    """保留独立测试组件使用的提交导出入口。"""
+    return exporter_for(names).export_source(destination, commit)
+
+
+def integration_inputs(commit, purpose=None):
+    files, changes = {}, {}
+    for names in (INTEGRATIONS, OBSERVABILITY):
+        actual = exporter_for(names, purpose).worktree_inputs(commit)
+        files.update(actual["files"])
+        changes.update(actual["changes"])
+    return dict(files=files, changes=changes)
+
+
+def verify_inputs(plan):
+    verify_origin(plan)
+    for name in plan["tools"].keys() - set(TOOLS):
+        checked(ROOT / name, plan["tools"][name])
+    if "worktree" in plan:
+        require(integration_inputs(plan["commit"], plan.get("purpose")) == plan["worktree"], "集成工作树输入或基点差异漂移")
 
 
 class IntegrationPack(BasePack):
     def __init__(self, options, plan, base):
+        check_upstream(plan, base["source"])
         super().__init__(options, {**plan, "projects": {n: {"dependencies": {
             k: v for k, v in row["dependencies"].items() if pack.framework_id(k)}}
             for n, row in base["packages"].items()}})
@@ -109,28 +146,52 @@ class IntegrationPack(BasePack):
             target = self.feed / path.name
             target.write_bytes(checked(path, asset["sha256"]))
             with ZipFile(target) as archive:
+                pack.verify_notice(pack.nuspec(archive, pack.package_entries(archive)),
+                                   bool(self.options.purpose), self.options.local_preflight)
                 dll = row["dll"]
                 require(dll["path"] == f"lib/net10.0/{n[3:]}.dll" and
                         sha256(archive.read(dll["path"])).hexdigest() == dll["sha256"], f"上游 DLL 不符 {n}")
             products[n] = row
         require(self.run("sdk", "--version").decode().strip() == pack.SDK, "SDK 版本不符")
         self.prepare_tool()
+        mit = "worktree" in self.plan
+        if mit:
+            self.enable_local_symbols()
+            self.extra_properties += ("-p:DuUnified=true", "-p:DuUnifiedMapperLine=Mit14")
         common = (*self.extra_properties, "-p:IntegrationBaseVersion=" + self.base["version"])
         for group, names in (("observability", OBSERVABILITY), ("integrations", INTEGRATIONS)):
             self.projects = self.root / group
-            files = export(self.projects, self.commit, names)
+            exporter = exporter_for(names, self.options.purpose)
+            if mit:
+                files = exporter.worktree_inputs(self.commit, self.projects)["files"]
+                require(all(self.plan["worktree"]["files"].get(k) == v for k, v in files.items()),
+                        f"导出输入漂移 {group}")
+            else:
+                files = exporter.export_source(self.projects, self.commit)
             tools = self.projects / "nupkg"
             props = tools / "integrations.targets"
             props.write_bytes(checked(ROOT / EXTRA_TOOLS[1], self.plan["tools"][EXTRA_TOOLS[1]]))
+            notice = ""
+            if mit:
+                files[MIT_TARGETS] = self.plan["tools"][MIT_TARGETS]
+                (self.projects / MIT_TARGETS).write_bytes(checked(ROOT / MIT_TARGETS, files[MIT_TARGETS]))
+                notice = (f"\n本地工作树，提交 {self.commit} 仅为基点。"
+                          f"输入清单 SHA-256 为 {self.options.input_sha256}，源码嵌入配套符号。\n")
             self.extra_properties = (*common, "-p:CustomBeforeMicrosoftCommonTargets=" + str(props))
             if names == OBSERVABILITY:
                 # 文档文件名在公共 targets 导入前已求值，需要提前显式打开。
                 self.extra_properties += ("-p:ObservabilityLine=Du", "-p:GenerateDocumentationFile=true")
+                if self.options.purpose:
+                    terms = self.projects / INTERNAL_TERMS
+                    require(terms.read_text(encoding="utf-8").splitlines()[0] == pack.INTERNAL_NOTICE,
+                            "观测内部条款不符")
+                    shutil.copyfile(terms, tools / "TERMS.txt")
                 shutil.copyfile(tools / "TERMS.txt", self.projects / "LICENSE.md")
-                pack.write(tools / "inputs.json", dict(commit=self.commit, files=files,
+                pack.write(tools / "inputs.json", dict(**purpose_fields(self.plan), commit=self.commit, files=files,
                            inputSha256=self.options.input_sha256, version=self.version))
+            purpose = pack.INTERNAL_NOTICE if self.options.purpose else "仅限本地验收，禁止分发。"
             (tools / "README.next-major-package.md").write_text(
-                f"# Du ABP {self.version}\n\n仅限本地验收，禁止分发。\n", encoding="utf-8")
+                f"# Du ABP {self.version}\n\n{purpose}\n{notice}", encoding="utf-8")
             pack.write(self.root / (group + ".json"), files)
             for name in names:
                 n = "Du." + name
@@ -138,12 +199,15 @@ class IntegrationPack(BasePack):
                 item = self.pack(name, products, None)
                 require(item["dependencies"] == expected["dependencies"] | expected["external"]
                         and item["inspection"]["assembly"] == expected["assembly"], f"依赖或程序集身份漂移 {n}")
+                if mit:
+                    require(not item["inspection"]["sourceLink"]["documents"], f"{n} 不得使用远程映射")
                 if names == OBSERVABILITY:
                     with ZipFile(self.feed / item["nupkg"]["name"]) as archive:
                         require(archive.read("TERMS.txt") == (tools / "TERMS.txt").read_bytes()
                                 and archive.read("inputs.json") == (tools / "inputs.json").read_bytes(),
                                 f"观测声明或输入记录漂移 {n}")
                 products[n] = item
+            checked(props, self.plan["tools"][EXTRA_TOOLS[1]])
             for name, digest in files.items():
                 checked(ROOT / name, digest)
                 checked(self.projects / name, digest)
@@ -155,27 +219,25 @@ class IntegrationPack(BasePack):
         for field, folder in (("nupkg", self.feed), ("snupkg", self.symbols)):
             require({p.name: pack.digest(p) for p in folder.iterdir()} ==
                     {item[field]["name"]: item[field]["sha256"] for item in products.values()}, f"{field} 归档变化")
-        verify_origin(self.plan)
-        for name in EXTRA_TOOLS:
-            checked(ROOT / name, self.plan["tools"][name])
-        pack.write(self.root / "manifest.json", dict(inputSha256=self.options.input_sha256, packages=products))
+        verify_inputs(self.plan)
+        pack.write(self.root / "manifest.json", dict(**purpose_fields(self.plan), inputSha256=self.options.input_sha256, packages=products))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("input", "base", "mirror", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--purpose", choices=[pack.INTERNAL], help="显式选择内部生产候选，省略则沿用预验")
     parser.add_argument("--input-sha256", required=True)
     options = parser.parse_args()
     try:
         plan = json.loads(checked(options.input, options.input_sha256))
         base = json.loads(checked(options.base, plan["baseSha256"]))
         validate(plan, base)
-        verify_origin(plan)
-        for name in EXTRA_TOOLS:
-            checked(ROOT / name, plan["tools"][name])
+        verify_inputs(plan)
         check_mirror(options.mirror, plan["archives"])
-        options.branch, options.local_preflight, options.dotnet = plan["branch"], True, "dotnet"
+        check_purpose(options, plan)
+        options.branch, options.dotnet = plan["branch"], "dotnet"
         IntegrationPack(options, plan, base).produce()
     except (OSError, KeyError, ValueError, subprocess.CalledProcessError) as error:
         print(error, file=sys.stderr)

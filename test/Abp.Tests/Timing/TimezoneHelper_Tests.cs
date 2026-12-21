@@ -13,6 +13,9 @@ namespace Abp.Tests.Timing
     {
         [Theory]
         [InlineData("Pacific Standard Time", "America/Los_Angeles")]
+        [InlineData("Alberta Standard Time", "America/Edmonton")]
+        [InlineData("British Columbia Standard Time", "America/Vancouver")]
+        [InlineData("Manitoba Standard Time", "America/Winnipeg")]
         [InlineData("Eastern Standard Time", "America/New_York")]
         [InlineData("UTC", "Etc/UTC")]
         [InlineData("Greenland Standard Time", "America/Godthab")]

@@ -57,3 +57,60 @@ class IntegrationTests(unittest.TestCase):
             "[" + self.plan["version"] + "]")
         with self.assertRaisesRegex(ValueError, "顺序"):
             integrations.validate(self.plan, self.base)
+
+    def select_mit(self):
+        self.plan.update(mapperLine="Mit14", worktree={"files": {}, "changes": {}})
+        self.plan["tools"][integrations.MIT_TARGETS] = "digest"
+        self.base["source"].update(inputMode="worktree", commitRole="baseline",
+                                   repository=integrations.pack.REPOSITORY)
+
+    def test_mit_requires_matching_worktree_and_tool(self):
+        self.select_mit()
+        integrations.validate(self.plan, self.base)
+        for field in ("mapperLine", "worktree"):
+            value = self.plan.pop(field)
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "路线"):
+                integrations.validate(self.plan, self.base)
+            self.plan[field] = value
+        del self.plan["tools"][integrations.MIT_TARGETS]
+        with self.assertRaisesRegex(ValueError, "工具"):
+            integrations.validate(self.plan, self.base)
+
+    def test_mit_rejects_historical_source_and_unknown_line(self):
+        self.select_mit()
+        del self.base["source"]["commitRole"]
+        with self.assertRaisesRegex(ValueError, "基础来源"):
+            integrations.validate(self.plan, self.base)
+        self.plan["mapperLine"] = "Other"
+        with self.assertRaisesRegex(ValueError, "路线"):
+            integrations.validate(self.plan, self.base)
+
+    def test_observability_inputs_are_isolated(self):
+        observability = integrations.exporter_for(integrations.OBSERVABILITY)
+        integration = integrations.exporter_for(integrations.INTEGRATIONS)
+        self.assertIn("nupkg/TERMS.txt", observability.INPUTS)
+        self.assertNotIn("LICENSE.md", observability.INPUTS)
+        self.assertIn("LICENSE.md", integration.INPUTS)
+        self.assertNotIn("nupkg/TERMS.txt", integration.INPUTS)
+
+    def test_internal_terms_are_only_selected_for_observability(self):
+        chosen = integrations.pack.INTERNAL
+        for group in (integrations.OBSERVABILITY, integrations.INTEGRATIONS):
+            inputs = integrations.exporter_for(group, chosen).INPUTS
+            self.assertNotIn("nupkg/TERMS.txt", inputs)
+            self.assertEqual(integrations.INTERNAL_TERMS in inputs, group == integrations.OBSERVABILITY)
+            self.assertEqual("LICENSE.md" in inputs, group == integrations.INTEGRATIONS)
+        terms = (integrations.ROOT / integrations.INTERNAL_TERMS).read_text(encoding="utf-8")
+        self.assertIn(integrations.pack.INTERNAL_NOTICE, terms)
+        self.assertNotIn("评估", terms)
+
+    def test_internal_base_must_match_purpose_and_day(self):
+        self.select_mit()
+        self.plan["purpose"] = integrations.pack.INTERNAL
+        with self.assertRaisesRegex(ValueError, "上游用途"):
+            integrations.validate(self.plan, self.base)
+        self.base["source"]["purpose"] = integrations.pack.INTERNAL
+        integrations.validate(self.plan, self.base)
+        self.plan["version"] = "0.2.0-preview.unified.20000102.1"
+        with self.assertRaisesRegex(ValueError, "日期"):
+            integrations.validate(self.plan, self.base)

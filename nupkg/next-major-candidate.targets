@@ -16,6 +16,22 @@
     <!-- 此导入晚于 Roslyn 的默认属性求值，需显式启用源根映射。 -->
     <DeterministicSourcePaths>true</DeterministicSourcePaths>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(DuNextMajorPack)' == 'true' and '$(DuUnifiedPurpose)' == 'internal-production'">
+    <PackageReleaseNotes>公司内部生产候选，供同一主体自有系统内部构建、部署、备份与恢复。当前流程不授权外发或跨主体交付。第三方和开源许可下的已有权利不变。符号按源码管理。</PackageReleaseNotes>
+    <PackageIcon />
+    <PackageIconUrl />
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DuNextMajorPack)' == 'true' and '$(DuUnifiedPurpose)' == 'internal-production'">
+    <None Remove="../../nupkg/abp_nupkg.png" />
+  </ItemGroup>
+  <Target Name="DuValidatePurpose" BeforeTargets="CollectPackageReferences;PrepareForBuild;GenerateNuspec"
+          Condition="'$(DuUnifiedPurpose)' != ''">
+    <Error Condition="'$(DuUnifiedPurpose)' != 'internal-production' or '$(DuUnified)' != 'true' or
+                      '$(DuUnifiedMapperLine)' != 'Mit14' or '$(DuNextMajorPack)' != 'true' or
+                      '$(DuNextMajorPreflight)' != 'false' or '$(EmbedAllSources)' != 'true' or
+                      '$(EnableSourceLink)' != 'false'"
+           Text="内部生产用途要求显式 Mit14 工作树制包、嵌源符号且关闭预验与远程映射。" />
+  </Target>
   <ItemGroup Condition="'$(DuNextMajorPack)' == 'true' and '$(DuLocalServicing)' == 'true'">
     <SourceRoot Include="$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))" SourceControl="git"
                 SourceLinkUrl="https://raw.githubusercontent.com/dusdong/aspnetboilerplate/$(RepositoryCommit)/*" />

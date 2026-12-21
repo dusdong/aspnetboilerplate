@@ -42,6 +42,13 @@ namespace Abp.Timing.Timezone
                 return WindowsTimeZoneMappings[windowsTimezoneId];
             }
 
+            // 保留内嵌表的历史映射，只补齐依赖新增并由本类列出的 Windows 时区。
+            if (TZConvert.KnownWindowsTimeZoneIds.Contains(windowsTimezoneId, StringComparer.Ordinal) &&
+                TZConvert.TryWindowsToIana(windowsTimezoneId, out var ianaTimezoneId))
+            {
+                return ianaTimezoneId;
+            }
+
             throw new Exception($"Unable to map {windowsTimezoneId} to iana timezone.");
         }
 

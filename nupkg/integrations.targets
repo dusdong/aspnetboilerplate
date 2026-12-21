@@ -1,4 +1,6 @@
 <Project>
+  <Import Project="integrations.mit14.targets"
+          Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedMapperLine)' == 'Mit14'" />
   <!-- 仅由集成入口显式导入，保留内部集成间的同批边，其余工程边取基础批次。 -->
   <ItemGroup>
     <PackageReference Include="@(ProjectReference->'Du.%(Filename)')" Version="[$(IntegrationBaseVersion)]" />
@@ -11,7 +13,8 @@
     <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
     <PackageIcon>abp_nupkg.png</PackageIcon>
     <Authors>Du</Authors>
-    <Description>$(AssemblyName) 本地验证候选，禁止分发。</Description>
+    <Description Condition="'$(DuUnifiedPurpose)' == ''">$(AssemblyName) 本地验证候选，禁止分发。</Description>
+    <Description Condition="'$(DuUnifiedPurpose)' == 'internal-production'">$(AssemblyName) 公司内部生产候选。</Description>
   </PropertyGroup>
   <ItemGroup Condition="'$(ObservabilityLine)' == 'Du'">
     <PackageReference Update="Du.Abp;Du.Abp.AspNetCore" Version="[$(IntegrationBaseVersion)]" />

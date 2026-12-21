@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <DefineConstants Condition="'$(ExtensionRoot)' == 'Abp.Extension'">$(DefineConstants);MAPPING</DefineConstants>
+    <DefineConstants Condition="'$(ExtensionRoot)' == 'Abp.SqlSugar'">$(DefineConstants);SUGAR</DefineConstants>
+    <DefineConstants Condition="'$(ExtensionRoot)' == 'Abp.Web.Extension'">$(DefineConstants);WEB</DefineConstants>
+    <DefineConstants Condition="'$(ExtensionRoot)' == 'Abp.Infrastructure'">$(DefineConstants);INFRA</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DuUnified)' == 'true'">
+    <PackageReference Update="Microsoft.SourceLink.GitHub" Version="11.0.101" />
+    <ProjectReference Include="../../src/$(ExtensionRoot)/$(ExtensionRoot).csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DuUnified)' != 'true'">
+    <PackageReference Include="Du.$(ExtensionRoot)" Version="[$(ExtensionVersion)]" />
+  </ItemGroup>
+  <Target Name="RequireSingleRoot" BeforeTargets="CollectPackageReferences;CoreCompile">
+    <Error Condition="'$(ExtensionRoot)' != 'Abp.Extension' and '$(ExtensionRoot)' != 'Abp.SqlSugar' and
+                      '$(ExtensionRoot)' != 'Abp.Web.Extension' and '$(ExtensionRoot)' != 'Abp.Infrastructure'"
+           Text="请用 ExtensionRoot 指定单个扩展工程名。" />
+    <Error Condition="'$(DuUnifiedPack)' == 'true' or
+                      ('$(DuUnified)' == 'true' and '$(ExtensionVersion)' != '') or
+                      ('$(DuUnified)' != 'true' and ('$(ExtensionVersion)' == '' or '$(DuUnifiedMapperLine)$(DuUnifiedFrameworkVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)$(DuUnifiedExtensionVersion)' != ''))"
+           Text="请分别指定源码参数或精确的 ExtensionVersion。" />
+  </Target>
+</Project>

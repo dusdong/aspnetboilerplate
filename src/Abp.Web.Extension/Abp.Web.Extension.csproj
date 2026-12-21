@@ -28,5 +28,5 @@
     <PackageReference Include="Du.Abp.Extension" Version="[$(DuUnifiedExtensionVersion)]" />
   </ItemGroup>
   <Import Project="../../nupkg/unified-extensions.props"
-          Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or '$(DuUnifiedFrameworkVersion)$(DuUnifiedExtensionVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)' != ''" />
+          Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or '$(DuUnifiedMapperLine)$(DuUnifiedFrameworkVersion)$(DuUnifiedExtensionVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)' != ''" />
 </Project>

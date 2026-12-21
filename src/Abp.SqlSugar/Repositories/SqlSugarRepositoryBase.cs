@@ -180,9 +180,10 @@ public class SqlSugarRepositoryBase<TEntity, TPrimaryKey> : ISqlSugarRepository<
         return _dbTypeCache.GetOrAdd(connection.GetType(), type =>
         {
             var name = type.Name;
+            // NpgsqlConnection 也包含不区分大小写的 SqlConnection。
+            if (name.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)) return global::SqlSugar.DbType.PostgreSQL;
             if (name.Contains("SqlConnection", StringComparison.OrdinalIgnoreCase)) return global::SqlSugar.DbType.SqlServer;
             if (name.Contains("MySql", StringComparison.OrdinalIgnoreCase)) return global::SqlSugar.DbType.MySql;
-            if (name.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)) return global::SqlSugar.DbType.PostgreSQL;
             if (name.Contains("Oracle", StringComparison.OrdinalIgnoreCase)) return global::SqlSugar.DbType.Oracle;
             if (name.Contains("Sqlite", StringComparison.OrdinalIgnoreCase)) return global::SqlSugar.DbType.Sqlite;
 

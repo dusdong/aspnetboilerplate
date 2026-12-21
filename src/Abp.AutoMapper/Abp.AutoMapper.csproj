@@ -39,9 +39,16 @@
   </ItemGroup>
 
   <PropertyGroup Condition="'$(DuUnified)' == 'true'">
-    <DefineConstants>$(DefineConstants);ABP_UNIFIED_AUTOMAPPER</DefineConstants>
+    <DefineConstants Condition="'$(DuUnifiedMapperLine)' == ''">$(DefineConstants);ABP_UNIFIED_AUTOMAPPER</DefineConstants>
     <IsPackable Condition="'$(DuUnifiedPack)' != 'true'">false</IsPackable>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(DuUnifiedMapperLine)' == 'Mit14'">
+    <PackageReference Remove="Microsoft.SourceLink.GitHub" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="all"
+                      IncludeAssets="runtime; build; native; contentfiles; analyzers" />
+    <PackageReference Update="ConfigureAwait.Fody" Version="3.4.1" />
+  </ItemGroup>
 
   <ItemGroup Condition="'$(DuUnified)' == 'true'">
     <ProjectReference Include="../Abp/Abp.csproj" Condition="'$(DuUnifiedPack)' != 'true'" />
@@ -51,7 +58,7 @@
   </ItemGroup>
 
   <Target Name="CheckUnifiedAdapter" BeforeTargets="CollectPackageReferences;CoreCompile;GenerateNuspec"
-          Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or '$(DuUnifiedFrameworkVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)' != ''">
+          Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or '$(DuUnifiedMapperLine)$(DuUnifiedFrameworkVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)' != ''">
     <Error Condition="'$(DuUnified)' != 'true' or '$(DuR3AutoMapperCandidate)' == 'true' or '$(DuR4Pack)' == 'true'"
            Text="统一适配器要求 DuUnified=true，不能混用旧候选模式。" />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedFrameworkVersion)', '^10\.6\.0-preview\.1\.unified\.[0-9]{8}\.[1-9][0-9]*$'))"
@@ -59,17 +66,48 @@
     <PropertyGroup>
       <_DuAdapterDate>$([System.Text.RegularExpressions.Regex]::Match('$(DuUnifiedFrameworkVersion)', '[0-9]{8}').Value)</_DuAdapterDate>
     </PropertyGroup>
-    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedEngineVersion)', '^16\.2\.0-unified\.$(_DuAdapterDate)\.[1-9][0-9]*$')) or
-                      !$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedCollectionVersion)', '^13\.0\.0-unified\.$(_DuAdapterDate)\.[1-9][0-9]*$'))"
+    <Error Condition="'$(DuUnifiedMapperLine)' != '' and '$(DuUnifiedMapperLine)' != 'Mit14'"
+           Text="未知的统一映射路线。" />
+    <Error Condition="'$(DuUnifiedMapperLine)' == '' and
+                      (!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedEngineVersion)', '^16\.2\.0-unified\.$(_DuAdapterDate)\.[1-9][0-9]*$')) or
+                       !$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedCollectionVersion)', '^13\.0\.0-unified\.$(_DuAdapterDate)\.[1-9][0-9]*$')))"
            Text="请显式指定同批 DuUnifiedEngineVersion 和 DuUnifiedCollectionVersion。" />
+    <Error Condition="'$(DuUnifiedMapperLine)' == 'Mit14' and
+                      ('$(DuUnifiedEngineVersion)' != '14.0.2' or
+                       !$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedCollectionVersion)', '^11\.0\.2-preview\.local\.$(_DuAdapterDate)\.[1-9][0-9]*$')))"
+           Text="Mit14 要求签后引擎 14.0.2 与同批 11.0.2-preview.local 集合。" />
     <Error Condition="'$(DuNextMajorPack)' == 'true' and ('$(DuUnifiedPack)' != 'true' or '$(DuNextMajorVersion)' != '$(DuUnifiedFrameworkVersion)')"
            Text="适配器须与基础包同版制备。" />
   </Target>
 
-  <Target Name="CheckAdapterPackage" BeforeTargets="GenerateNuspec" Condition="'$(IsPackable)' == 'true'">
+  <Target Name="CheckMitAdapterReferences" BeforeTargets="CollectPackageReferences;CoreCompile;GenerateNuspec"
+          Condition="'$(DuUnifiedMapperLine)' == 'Mit14'">
+    <!-- 同时检查导入后的项目项，避免旧制包规则再次注入映射包。 -->
+    <ItemGroup>
+      <_MitReferences Include="@(PackageReference)"
+                      Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(PackageReference.Identity)', '(?i)^(Du\.)?(Abp|AutoMapper)(\.|$)'))" />
+    </ItemGroup>
+    <Error Condition="'$(DuUnifiedPack)' != 'true' and
+                      ('@(ProjectReference->'%(FullPath)')' != '$([MSBuild]::NormalizePath($(MSBuildProjectDirectory), ../Abp/Abp.csproj))' or
+                       '@(_MitReferences->'%(Identity)%(Version)')' != 'Du.AutoMapper[$(DuUnifiedEngineVersion)];Du.AutoMapper.Collection[$(DuUnifiedCollectionVersion)]')"
+           Text="Mit14 源码构建必须引用同树 Abp 工程和精确映射双包。" />
+    <Error Condition="'$(DuUnifiedPack)' == 'true' and
+                      ('@(ProjectReference)' != '' or
+                       '@(_MitReferences->'%(Identity)%(Version)')' != 'Du.Abp[$(DuUnifiedFrameworkVersion)];Du.AutoMapper[$(DuUnifiedEngineVersion)];Du.AutoMapper.Collection[$(DuUnifiedCollectionVersion)]')"
+           Text="Mit14 制包必须仅引用同批 Du.Abp 和精确映射双包。" />
+  </Target>
+
+  <Target Name="CheckAdapterPackage" BeforeTargets="GenerateNuspec"
+          Condition="'$(IsPackable)' == 'true' or '$(DuUnifiedPurpose)' != ''">
     <Error Condition="'$(PackageId)' != 'Du.Abp.AutoMapper'" Text="经典映射适配器只允许使用 Du.Abp.AutoMapper 制包。" />
-    <Error Condition="'$(DuUnified)' == 'true' and ('$(DuUnifiedPack)' != 'true' or '$(DuNextMajorPreflight)' != 'true')"
+    <Error Condition="'$(DuUnifiedPurpose)' == '' and '$(DuUnified)' == 'true' and
+                      ('$(DuUnifiedPack)' != 'true' or '$(DuNextMajorPreflight)' != 'true')"
            Text="请使用统一适配器的本地制包入口。" />
+    <Error Condition="'$(DuUnifiedPurpose)' != '' and
+                      ('$(DuUnifiedPurpose)' != 'internal-production' or '$(DuUnifiedMapperLine)' != 'Mit14' or
+                       '$(DuUnified)' != 'true' or '$(DuUnifiedPack)' != 'true' or '$(DuNextMajorPack)' != 'true' or
+                       '$(DuNextMajorPreflight)' != 'false')"
+           Text="适配器内部生产候选要求显式选择 Mit14 统一制包，并设置 DuNextMajorPreflight=false。" />
   </Target>
 
   <ItemGroup Condition="'$(DuR3AutoMapperCandidate)' == 'true'">

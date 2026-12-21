@@ -8,6 +8,9 @@
     <DefineConstants Condition="'$(Modules)' == 'Both' or '$(Modules)' == 'Serilog'">$(DefineConstants);LOGGING</DefineConstants>
     <DefineConstants Condition="'$(Modules)' == 'Both' or '$(Modules)' == 'OpenTelemetry'">$(DefineConstants);TELEMETRY</DefineConstants>
   </PropertyGroup>
+  <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedMapperLine)' == 'Mit14'">
+    <PackageReference Update="Microsoft.SourceLink.GitHub" Version="11.0.101" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Abp.Serilog/Abp.Serilog.csproj"
                       Condition="'$(Modules)' == 'Both' or '$(Modules)' == 'Serilog'" />

@@ -20,7 +20,28 @@
     <PackageReleaseNotes>本地工作树预验，源码嵌入配套符号，禁止分发。</PackageReleaseNotes>
   </PropertyGroup>
 
-  <Target Name="ValidateUnifiedExtension" BeforeTargets="CollectPackageReferences;PrepareForBuild;GenerateNuspec">
+  <PropertyGroup Condition="'$(DuUnifiedPack)' == 'true' and '$(DuUnifiedPurpose)' == 'internal-production'">
+    <PackageReleaseNotes>公司内部生产候选，供同一主体自有系统内部构建、部署、备份与恢复。当前流程不授权外发或跨主体交付。第三方和开源许可下的已有权利不变。符号按源码管理。</PackageReleaseNotes>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DuUnifiedPack)' == 'true' and '$(DuUnifiedPurpose)' == 'internal-production'">
+    <None Update="README.md" PackagePath="COMPONENT.md" />
+    <None Include="../../nupkg/README.internal-production.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+
+  <!-- 制包只引用父包，不能依赖适配器工程触发选线检查。 -->
+  <ItemGroup Condition="'$(DuUnifiedMapperLine)' == 'Mit14'">
+    <PackageReference Update="Hangfire.Core" Version="1.8.25" />
+    <PackageReference Update="Microsoft.SourceLink.GitHub" Version="11.0.101" />
+    <None Include="../../LICENSE.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <Target Name="ValidateUnifiedExtension" BeforeTargets="CollectPackageReferences;PrepareForBuild;CoreCompile;GenerateNuspec">
+    <Error Condition="'$(DuUnifiedPurpose)' != '' and ('$(DuUnifiedPurpose)' != 'internal-production' or
+                      '$(DuUnifiedMapperLine)' != 'Mit14' or '$(DuUnifiedPack)' != 'true' or
+                      '$(DuNextMajorPreflight)' == 'true' or '$(EnableSourceLink)' != 'false' or
+                      '$(EmbedAllSources)' != 'true')"
+           Text="内部生产用途要求显式 Mit14 扩展制包、嵌源符号且关闭预验与远程映射。" />
     <Error Condition="'$(DuUnified)' != 'true' or
                       '$(FrameworkExtensionLine)' != '' or '$(DuNextMajorPack)' == 'true'"
            Text="统一扩展要求 DuUnified=true，不能与旧候选模式混用。" />
@@ -31,9 +52,32 @@
     <PropertyGroup>
       <_DuExtensionDate>$([System.Text.RegularExpressions.Regex]::Match('$(DuUnifiedFrameworkVersion)', '[0-9]{8}').Value)</_DuExtensionDate>
     </PropertyGroup>
+    <Error Condition="'$(DuUnifiedMapperLine)' != '' and '$(DuUnifiedMapperLine)' != 'Mit14'"
+           Text="未知的统一扩展映射路线。" />
+    <Error Condition="'$(DuUnifiedMapperLine)' == 'Mit14' and
+                      ('$(DuUnifiedEngineVersion)' != '14.0.2' or
+                       !$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedCollectionVersion)', '^11\.0\.2-preview\.local\.$(_DuExtensionDate)\.[1-9][0-9]*$')) or
+                       '$(DuR3AutoMapperCandidate)' == 'true' or '$(DuR4Pack)' == 'true')"
+           Text="Mit14 须选签后 14.0.2 和同批 11.0.2-preview.local 集合，不可混用旧模式。" />
+    <Error Condition="'$(DuUnifiedMapperLine)' == '' and
+                      (!$(DuUnifiedEngineVersion.StartsWith('16.2.0-unified.')) or !$(DuUnifiedCollectionVersion.StartsWith('13.0.0-unified.')))"
+           Text="默认统一研究路线要求 16/13，使用 14/11 请显式选择 Mit14。" />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuUnifiedExtensionVersion)', '^0\.2\.0-preview\.unified\.$(_DuExtensionDate)\.[1-9][0-9]*$')) or
                       '$(PackageVersion)' != '$(DuUnifiedExtensionVersion)' or '$(PackageId)' != 'Du.$(MSBuildProjectName)'"
            Text="请显式指定同批 DuUnifiedExtensionVersion，并保留本扩展的 Du 包身份。" />
+  </Target>
+
+  <Target Name="CheckMitExtensionAssets" BeforeTargets="CoreCompile" DependsOnTargets="ResolveReferences"
+          Condition="'$(DuUnifiedMapperLine)' == 'Mit14'">
+    <ItemGroup>
+      <_MitExtensionEngine Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'AutoMapper'" />
+      <_MitExtensionCollection Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'AutoMapper.Collection'" />
+    </ItemGroup>
+    <Error Condition="'@(_MitExtensionEngine->'%(NuGetPackageId)/%(NuGetPackageVersion)')' != 'Du.AutoMapper/$(DuUnifiedEngineVersion)' or
+                      '@(_MitExtensionCollection->'%(NuGetPackageId)/%(NuGetPackageVersion)')' != 'Du.AutoMapper.Collection/$(DuUnifiedCollectionVersion)'"
+           Text="扩展实际编译引用必须来自指定的 Mit14 映射双包。" />
+    <Error Condition="'$(DuUnifiedPack)' == 'true' and '@(ProjectReference)' != ''"
+           Text="统一扩展制包只允许引用实包。" />
   </Target>
 
   <!-- 在 SDK 确定中间目录后替换带逗号和等号的默认文件名。 -->

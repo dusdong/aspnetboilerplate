@@ -1,0 +1,54 @@
+<Project>
+  <!-- 由集成制包或统一源码入口在工程声明之后导入。仅调整本组十个工程。 -->
+  <PropertyGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedMapperLine)' == 'Mit14'">
+    <_DuIntegrationMit14 Condition="
+        '$(MSBuildProjectName)' == 'Abp.ZeroCore.OpenIddict' or
+        '$(MSBuildProjectName)' == 'Abp.ZeroCore.OpenIddict.EntityFrameworkCore' or
+        '$(MSBuildProjectName)' == 'Abp.AspNetCore.OpenIddict' or
+        '$(MSBuildProjectName)' == 'Abp.MailKit' or
+        '$(MSBuildProjectName)' == 'Abp.Zero.Ldap' or
+        '$(MSBuildProjectName)' == 'Abp.HangFire.AspNetCore' or
+        '$(MSBuildProjectName)' == 'Abp.RedisCache' or
+        '$(MSBuildProjectName)' == 'Abp.HtmlSanitizer' or
+        '$(MSBuildProjectName)' == 'Abp.Serilog' or
+        '$(MSBuildProjectName)' == 'Abp.OpenTelemetry'">true</_DuIntegrationMit14>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_DuIntegrationMit14)' == 'true'">
+    <PackageReference Remove="Microsoft.SourceLink.GitHub" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="all"
+                      IncludeAssets="runtime; build; native; contentfiles; analyzers" />
+    <PackageReference Update="ConfigureAwait.Fody" Version="3.4.1" />
+    <PackageReference Remove="System.Runtime" />
+    <PackageReference Update="OpenIddict.Core" Version="7.10.1" />
+    <PackageReference Update="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
+    <PackageReference Update="OpenIddict.AspNetCore" Version="7.10.1" />
+    <PackageReference Update="MailKit" Version="4.18.2" />
+    <PackageReference Update="System.DirectoryServices.AccountManagement" Version="11.0.1" />
+    <PackageReference Update="System.DirectoryServices.Protocols" Version="11.0.1" />
+    <PackageReference Update="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageReference Update="StackExchange.Redis" Version="3.6.0" />
+    <PackageReference Update="HtmlSanitizer" Version="11.0.90" />
+    <!-- OpenIddict 和 SqlClient 的传递下限仍落在 GHSA-jhxf-6qff-p2jg 的影响范围内。 -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1"
+                      Condition="'$(MSBuildProjectName)' == 'Abp.ZeroCore.OpenIddict' or
+                                 '$(MSBuildProjectName)' == 'Abp.Serilog' or
+                                 '$(MSBuildProjectName)' == 'Abp.OpenTelemetry'" />
+    <PackageReference Update="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <PackageReference Update="Serilog" Version="4.4.2" />
+    <PackageReference Update="Serilog.Formatting.Compact" Version="3.1.0" />
+    <PackageReference Update="Serilog.Settings.Configuration" Version="11.0.1" />
+    <PackageReference Update="Serilog.Sinks.Console" Version="6.1.2" />
+    <PackageReference Update="Serilog.Sinks.File" Version="8.0.0" />
+    <PackageReference Update="Serilog.Sinks.OpenTelemetry" Version="4.3.1" />
+    <PackageReference Update="Serilog.Sinks.Seq" Version="9.2.0" />
+    <PackageReference Update="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+    <PackageReference Update="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageReference Update="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageReference Include="Hangfire.Core" Version="1.8.25"
+                      Condition="'$(MSBuildProjectName)' == 'Abp.OpenTelemetry'" />
+    <PackageReference Update="OpenTelemetry.Instrumentation.Hangfire" Version="1.22.0-beta.1" />
+    <PackageReference Update="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+    <PackageReference Update="OpenTelemetry.Instrumentation.SqlClient" Version="1.22.0" />
+  </ItemGroup>
+</Project>

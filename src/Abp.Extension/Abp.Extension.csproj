@@ -28,5 +28,5 @@
   </ItemGroup>
 
   <Import Project="../../nupkg/unified-extensions.props"
-          Condition="'$(DuUnified)$(DuUnifiedPack)$(DuUnifiedFrameworkVersion)$(DuUnifiedExtensionVersion)$(FrameworkExtensionLine)$(DuNextMajorPack)' != ''" />
+          Condition="'$(DuUnified)$(DuUnifiedPack)$(DuUnifiedMapperLine)$(DuUnifiedFrameworkVersion)$(DuUnifiedExtensionVersion)$(FrameworkExtensionLine)$(DuNextMajorPack)' != ''" />
 </Project>

@@ -10,6 +10,8 @@
 
 10.6 统一构建需要同批 `Du.Abp.Extension`。构建说明见 `nupkg/README.unified-extensions.md`。
 
+内部准备的 Mit14 三库批使用 SqlSugarCoreNoDrive，随包依赖仅引入 SQL Server、PostgreSQL 与 SQLite 驱动。工厂沿用原约定，配置为默认 SqlServer 时按连接类型推断，其他配置优先。NpgsqlConnection 会识别为 PostgreSQL。其他提供程序需另行评估驱动和适配，不在此批验证范围。仅扫描应用和模块程序集，遍历 SqlSugar 程序集全部类型或方法签名可能因缺少未选驱动而失败。
+
 ## 来源
 
 历史提交 `2098be8` 引入过 Blog.Core 实现。`1b34b5f` 替换了旧实现。本目录取自替换后的版本。按当前文件逐行溯源，旧导入仅留下两个 ABP using 指令、空行和花括号。历史部署示例不属于包输入。[历史参考项目](https://github.com/anjoy8/Blog.Core)

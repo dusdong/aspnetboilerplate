@@ -1,0 +1,26 @@
+<Project>
+  <!-- 历史 16/13 源码组合仍使用原离线依赖。普通工程和新候选共用以下版本。 -->
+  <ItemGroup Condition="!('$(DuUnified)' == 'true' and '$(DuNextMajorPack)' != 'true' and
+                          $(DuUnifiedEngineVersion.StartsWith('16.2.0-unified.')) and
+                          $(DuUnifiedCollectionVersion.StartsWith('13.0.0-unified.')))">
+    <PackageReference Update="Castle.Windsor.MsDependencyInjection" Version="6.0.0" />
+    <PackageReference Update="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
+    <PackageReference Update="Microsoft.Extensions.Options" Version="11.0.1" />
+    <PackageReference Update="NUglify" Version="1.24.1" />
+    <PackageReference Update="System.Collections.Immutable" Version="11.0.1" />
+    <PackageReference Update="System.Configuration.ConfigurationManager" Version="11.0.1" />
+    <PackageReference Update="System.Linq.Dynamic.Core" Version="1.8.1" />
+    <PackageReference Update="System.Runtime.Serialization.Formatters" Version="11.0.1" />
+    <PackageReference Update="System.Text.Json" Version="11.0.1" />
+    <PackageReference Update="TimeZoneConverter" Version="8.0.1" />
+    <PackageReference Update="log4net" Version="3.6.0" />
+    <!-- 只在 Abp 的代码生成工具链中引入同分支修订，统一修补 NuGet.Protocol 和 NuGet.Packaging。 -->
+    <PackageReference Include="NuGet.ProjectModel" Version="6.12.5" PrivateAssets="all"
+                      Condition="'$(MSBuildProjectName)' == 'Abp'" />
+    <PackageReference Update="ConfigureAwait.Fody" Version="3.4.1" />
+    <!-- 两处旧声明版本不同，统一为一个私有构建依赖。 -->
+    <PackageReference Remove="Microsoft.SourceLink.GitHub" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="all"
+                      IncludeAssets="runtime; build; native; contentfiles; analyzers" />
+  </ItemGroup>
+</Project>

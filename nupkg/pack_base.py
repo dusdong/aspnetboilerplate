@@ -1,4 +1,4 @@
-"""显式制备仅限本地验收的十个基础包。旧预发布与服务补丁入口保持独立。"""
+"""显式制备十个基础候选包。旧预发布与服务补丁入口保持独立。"""
 
 import argparse
 from hashlib import sha1, sha256
@@ -27,7 +27,28 @@ TOOLS = ("nupkg/pack_base.py", "nupkg/pack-next-major.py", "nupkg/next_major_sym
          "nupkg/inspect-next-major.cs")
 
 
+def purpose_fields(plan):
+    if "purpose" not in plan:
+        return {}
+    require(plan["purpose"] == pack.INTERNAL and plan.get("mapperLine") == "Mit14", "用途或映射路线不符")
+    return {"purpose": pack.INTERNAL}
+
+
+def check_purpose(options, plan):
+    require(options.purpose == purpose_fields(plan).get("purpose"), "命令用途与清单不符")
+    options.local_preflight = options.purpose is None
+
+
+def check_upstream(plan, *sources):
+    purpose = purpose_fields(plan)
+    for source in sources:
+        require(("purpose" in source) == bool(purpose) and source.get("purpose") == purpose.get("purpose"),
+                "上游用途不符")
+
+
 def validate(plan):
+    if purpose_fields(plan):
+        require("worktree" in plan, "内部用途须核工作树")
     version = plan["version"]
     require(re.fullmatch(r"10\.6\.0-preview\.1\.unified\.[0-9]{8}\.[1-9][0-9]*", version), "基础包版本不符")
     require(set(plan["projects"]) == {"Du." + p for p in PROJECTS}, "基础包集合不符")
@@ -81,6 +102,49 @@ def export_source(destination, commit):
     return hashes
 
 
+def worktree_inputs(commit, destination=None):
+    """按生产路径比对基点和实际文件集合，删除项不从 Git 补回。"""
+    paths = (*INPUTS, *("src/" + name for name in PROJECTS))
+    git = ["git", "--no-replace-objects", "-C", ROOT]
+    tree = subprocess.check_output([*git, "ls-tree", "-rz", commit, "--", *paths])
+    blobs = {}
+    for record in tree.decode().split("\0")[:-1]:
+        info, name = record.split("\t", 1)
+        mode, kind, oid = info.split()
+        require(kind == "blob" and mode in ("100644", "100755"), f"基点路径无效 {name}")
+        blobs[name] = oid
+    listing = subprocess.check_output([*git, "ls-files", "-z", "--cached", "--others",
+                                       "--exclude-standard", "--", *paths])
+    hashes = {}
+    changes = {}
+    for name in sorted(set(listing.decode().split("\0")[:-1])):
+        source = ROOT / name
+        require(source.resolve() == source and not source.is_symlink(), f"源码路径无效 {name}")
+        if not source.exists():
+            continue
+        require(source.is_file(), f"非普通文件 {name}")
+        data = source.read_bytes()
+        hashes[name] = sha256(data).hexdigest()
+        if name not in blobs:
+            changes[name] = "added"
+        elif sha1(b"blob %d\0" % len(data) + data).hexdigest() != blobs[name]:
+            changes[name] = "modified"
+        if destination is not None:
+            target = destination / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as output:
+                output.write(data)
+    require(set(INPUTS) <= hashes.keys(), "缺少构建输入")
+    changes.update(dict.fromkeys(sorted(blobs.keys() - hashes.keys()), "deleted"))
+    return {"files": hashes, "changes": changes}
+
+
+def verify_worktree(plan, destination=None):
+    actual = worktree_inputs(plan["commit"], destination)
+    require(actual == plan["worktree"], "工作树内容、增删项或基点差异漂移")
+    return actual["files"]
+
+
 def check_mirror(folder, archives):
     require(folder.is_absolute() and folder.resolve() == folder, "离线源必须为无链接绝对路径")
     names = {key.lower().replace("/", ".") + ".nupkg": digest for key, digest in archives.items()}
@@ -113,6 +177,8 @@ class BasePack(pack.Pack):
         self.versions = dict.fromkeys(self.packages, self.version)
         self.extra_properties = ("-p:DuLocalServicing=true", "-p:EnableSourceControlManagerQueries=false",
                                  "-p:BuildInParallel=false", "-p:SourceRevisionId=" + self.commit)
+        if getattr(options, "purpose", None):
+            self.extra_properties += ("-p:DuUnifiedPurpose=" + options.purpose,)
         for folder in (self.feed, self.symbols, self.projects, self.root / "logs", self.root / "staging", self.root / "tmp"):
             folder.mkdir(parents=True)
         self.env = {**os.environ, "DOTNET_CLI_HOME": str(self.root / "home"), "TMPDIR": str(self.root / "tmp"),
@@ -131,6 +197,22 @@ class BasePack(pack.Pack):
             for name in sorted(ids):
                 ET.SubElement(rule, "package", pattern=name)
         ET.ElementTree(config).write(self.config, encoding="utf-8")
+
+    def enable_local_symbols(self):
+        # 保留历史检查器的 Source Link 结构校验，但工作树没有可声明的远程映射。
+        empty = self.root / "local-sources.json"
+        pack.write(empty, {"documents": {}})
+        self.extra_properties += ("-p:EmbedAllSources=true", "-p:EnableSourceLink=false", f"-p:SourceLink={empty}")
+
+    def verify_sources(self, rows):
+        if "worktree" not in self.plan:
+            return super().verify_sources(rows)
+        for row in rows:
+            if row["source"] == "generated":
+                continue
+            name = (row["name"] or "").removeprefix("/_/")
+            require(row["source"] == "embedded" and row["algorithm"] == "sha256" and
+                    self.plan["worktree"]["files"].get(name) == row["hash"], f"工作树嵌入源码不符 {name}")
 
     def verify_assets(self, assets, expected, products):
         consumed = super().verify_assets(assets, expected, products)
@@ -152,9 +234,19 @@ class BasePack(pack.Pack):
         require(sha256(raw).hexdigest() == self.plan["coreBaselineSha256"], "基线摘要不符")
         baseline = json.loads(raw)
         require(set(baseline) == {"Du." + n for n in CORE}, "五核心基线不完整")
-        files = export_source(self.projects, self.commit)
+        notice = ""
+        if "worktree" in self.plan:
+            files = verify_worktree(self.plan, self.projects)
+            self.enable_local_symbols()
+            if self.options.purpose:
+                self.extra_properties += ("-p:DuUnified=true", "-p:DuUnifiedMapperLine=Mit14")
+            notice = (f"\n本机未提交源码，仓库提交 {self.commit} 仅为基点。"
+                      f"输入清单 SHA-256 为 {self.options.input_sha256}，实际源码嵌入配套符号。\n")
+        else:
+            files = export_source(self.projects, self.commit)
         readme = self.projects / "nupkg/README.next-major-package.md"
-        readme.write_text(f"# Du ABP {self.version}\n\n仅限本地基础包验收，禁止发行。\n", encoding="utf-8")
+        purpose = pack.INTERNAL_NOTICE if self.options.purpose else "仅限本地基础包验收，禁止发行。"
+        readme.write_text(f"# Du ABP {self.version}\n\n{purpose}\n{notice}", encoding="utf-8")
         files[readme.relative_to(self.projects).as_posix()] = pack.digest(readme)
         pack.write(self.root / "export.json", files)
         sdk = self.run("sdk", "--version").decode().strip()
@@ -166,6 +258,8 @@ class BasePack(pack.Pack):
             item = self.pack(project, products, baseline.get(name))
             row = self.plan["projects"][name]
             require(item["dependencies"] == {**row["dependencies"], **row["external"]}, f"{name} 依赖声明漂移")
+            if "worktree" in self.plan:
+                require(not item["inspection"]["sourceLink"]["documents"], f"{name} 工作树不得使用远程映射")
             products[name] = item
         verify_origin(self.plan)
         for name, digest in files.items():
@@ -179,6 +273,9 @@ class BasePack(pack.Pack):
                       commit=self.commit, tree=self.plan["tree"], branch=self.plan["branch"], repository=REPOSITORY,
                       inputs=self.plan["tools"], inputSha256=self.options.input_sha256,
                       exportSha256=pack.digest(self.root / "export.json"), coreBaselineSha256=self.plan["coreBaselineSha256"])
+        if "worktree" in self.plan:
+            verify_worktree(self.plan)
+            source.update(**purpose_fields(self.plan), inputMode="worktree", commitRole="baseline", changes=self.plan["worktree"]["changes"])
         pack.write(self.root / "manifest.json", dict(source=source, packages=products))
 
 
@@ -186,7 +283,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("input", "core-baseline", "mirror", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--purpose", choices=[pack.INTERNAL], help="显式选择内部生产候选，省略则沿用预验")
     parser.add_argument("--input-sha256", required=True)
+    parser.add_argument("--worktree", action="store_true", help="使用清单逐件核准的本机工作树输入")
     parser.add_argument("--dotnet", default="dotnet")
     options = parser.parse_args()
     try:
@@ -195,9 +294,12 @@ def main():
         plan = json.loads(raw)
         validate(plan)
         verify_origin(plan)
+        require(options.worktree == ("worktree" in plan), "工作树开关与清单不符")
+        if options.worktree:
+            verify_worktree(plan)
         check_mirror(options.mirror, plan["archives"])
         options.branch = plan["branch"]
-        options.local_preflight = True
+        check_purpose(options, plan)
         BasePack(options, plan).produce()
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
         print(error, file=sys.stderr)

@@ -21,8 +21,16 @@
     <PackageReference Include="SqlSugarCore" Version="5.1.4.214" />
   </ItemGroup>
   <ItemGroup Condition="'$(DuUnified)' == 'true'">
-    <PackageReference Include="SqlSugarCore" Version="5.1.4.216" />
+    <PackageReference Include="SqlSugarCore" Version="5.1.4.216" Condition="'$(DuUnifiedMapperLine)' != 'Mit14'" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedMapperLine)' == 'Mit14'">
+    <!-- SqlClient 8.0.0 的加密依赖下限命中 GHSA-jhxf-6qff-p2jg。 -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageReference Include="Npgsql" Version="11.0.0" />
+    <PackageReference Include="SqlSugarCoreNoDrive" Version="5.1.4.222" />
   </ItemGroup>
   <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedPack)' != 'true'">
     <ProjectReference Include="../Abp/Abp.csproj" />
@@ -33,5 +41,5 @@
     <PackageReference Include="Du.Abp.Extension" Version="[$(DuUnifiedExtensionVersion)]" />
   </ItemGroup>
   <Import Project="../../nupkg/unified-extensions.props"
-          Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or '$(DuUnifiedFrameworkVersion)$(DuUnifiedExtensionVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)' != ''" />
+          Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or '$(DuUnifiedMapperLine)$(DuUnifiedFrameworkVersion)$(DuUnifiedExtensionVersion)$(DuUnifiedEngineVersion)$(DuUnifiedCollectionVersion)' != ''" />
 </Project>

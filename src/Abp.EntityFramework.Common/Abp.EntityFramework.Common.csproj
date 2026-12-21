@@ -26,4 +26,5 @@
     <DuR4CorePackage>true</DuR4CorePackage>
   </PropertyGroup>
   <Import Project="../../nupkg/r4-candidate.props" Condition="'$(DuR4Pack)' == 'true'" />
+  <Import Project="..\Abp\BaseBuild.props" />
 </Project>
