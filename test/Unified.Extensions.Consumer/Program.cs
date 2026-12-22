@@ -8,6 +8,9 @@ using Abp.Modules;
 using AutoMapper;
 using Abp.AutoMapper;
 using Abp.Extensions;
+using Abp.Helpers;
+using Abp.ComponentModel;
+using System.Globalization;
 #elif SUGAR
 using Abp.Domain.Entities;
 using Abp.SqlSugar;
@@ -53,6 +56,39 @@ if (mapper.Map<bool, int>(true) != 1 || mapper.Map<bool, int>(false) != 0 ||
     target.Flag != 1 || target.Preserve != "原值")
 {
     throw new InvalidOperationException("扩展映射的转换、更新或忽略成员失败。");
+}
+
+var french = CultureInfo.GetCultureInfo("fr-FR");
+var numbers = CommonHelper.GetNopCustomTypeConverter(typeof(List<decimal>));
+var encoded = numbers.ConvertTo(null, french, new List<decimal> { 1.25m, 2.5m }, typeof(string));
+if (!Equals(encoded, "1.25,2.5") ||
+    (List<decimal>)numbers.ConvertFrom(null, french, encoded) is not [1.25m, 2.5m] ||
+    numbers.IsValid("1,,2") ||
+    CommonHelper.To<List<string>>(" a , , b ") is not ["a", "", "b"] ||
+    CommonHelper.To<List<int>>("") is not [] ||
+    !Equals(CommonHelper.To("1,25", typeof(decimal), french), 1.25m))
+{
+    throw new InvalidOperationException("设置列表的固定格式、空项或显式区域转换失败。");
+}
+
+var custom = new DelimitedIntegers();
+if (!custom.CanConvertFrom(typeof(string)) || custom.LastInput != typeof(string).FullName ||
+    (List<int>)custom.ConvertFromInvariantString("7;8") is not [7, 8] || custom.LastInput != "7;8" ||
+    !custom.UsesIntegerConverter)
+{
+    throw new InvalidOperationException("列表转换器的派生类未参与类型判断或解析。");
+}
+
+CommonHelper.SetProperty(target, nameof(Target.Flag), "7");
+if (target.Flag != 7 ||
+    CommonHelper.EnsureSubscriberEmailOrThrow("  a+b@example.org  ") != "a+b@example.org" ||
+    CommonHelper.IsValidEmail("a..b@example.org") ||
+    CommonHelper.EnsureMaximumLength("abcd", 2, "...") != "ab..." ||
+    CommonHelper.EnsureNumericOnly("A1-２") != "1２" ||
+    CommonHelper.ConvertEnum("DayOfWeek") != " Day Of Week" ||
+    CommonHelper.GetDifferenceInYears(new DateTime(2020, 2, 29), new DateTime(2021, 2, 28)) != 0)
+{
+    throw new InvalidOperationException("扩展属性赋值、邮箱、字符串或闰日边界检查失败。");
 }
 #elif SUGAR
 using var connection = new SqliteConnection("Data Source=:memory:");
@@ -121,6 +157,18 @@ var loaded = AssemblyLoadContext.All.SelectMany(context => context.Assemblies)
 Console.WriteLine(JsonSerializer.Serialize(new { Environment.ProcessId, Environment.Version, loaded }));
 
 #if MAPPING
+public sealed class DelimitedIntegers : GenericListTypeConverter<int>
+{
+    public string LastInput { get; private set; }
+    public bool UsesIntegerConverter => typeConverter is System.ComponentModel.Int32Converter;
+
+    protected override string[] GetStringArray(string input)
+    {
+        LastInput = input;
+        return base.GetStringArray(input.Replace(';', ','));
+    }
+}
+
 public sealed class Input { public bool Flag { get; set; } }
 public sealed class Target { public int Flag { get; set; } public string Preserve { get; set; } }
 [DependsOn(typeof(AbpExtensionModule))]

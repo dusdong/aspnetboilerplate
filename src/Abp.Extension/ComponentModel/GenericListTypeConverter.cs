@@ -1,4 +1,7 @@
-﻿using System;
+// Copyright (c) dusdong
+// SPDX-License-Identifier: MIT
+
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
@@ -6,83 +9,52 @@ using System.Linq;
 
 namespace Abp.ComponentModel;
 
+/// <summary>以逗号分隔设置项，读写均使用固定区域格式。</summary>
 public class GenericListTypeConverter<T> : TypeConverter
 {
-    protected readonly TypeConverter typeConverter;
+    protected readonly TypeConverter typeConverter = TypeDescriptor.GetConverter(typeof(T));
 
-    public GenericListTypeConverter()
-    {
-        typeConverter = TypeDescriptor.GetConverter(typeof(T));
-        if (typeConverter == null)
-            throw new InvalidOperationException("No type converter exists for type " + typeof(T).FullName);
-    }
-
-    protected virtual string[] GetStringArray(string input)
-    {
-        if (!String.IsNullOrEmpty(input))
-        {
-            var result = input
-                .Split(',')
-                .Select(x => x.Trim())
-                .ToArray();
-            return result;
-        }
-
-        return new string[0];
-    }
+    protected virtual string[] GetStringArray(string input) =>
+        string.IsNullOrEmpty(input) ? [] : input.Split(',', StringSplitOptions.TrimEntries);
 
     public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType)
     {
-
-        if (sourceType == typeof(string))
-        {
-            string[] items = GetStringArray(sourceType.ToString());
-            return items.Any();
-        }
-
-        return base.CanConvertFrom(context, sourceType);
+        // 派生类也参与类型判断，此时传入类型名称，实际转换时才传入原文。
+        return sourceType == typeof(string)
+            ? GetStringArray(sourceType.FullName).Any()
+            : base.CanConvertFrom(context, sourceType);
     }
 
     public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
     {
-        if (value is string)
+        if (value is not string text)
         {
-            string[] items = GetStringArray((string)value);
-            var result = new List<T>();
-            Array.ForEach(items, s =>
-            {
-                object item = typeConverter.ConvertFromInvariantString(s);
-                if (item != null)
-                {
-                    result.Add((T)item);
-                }
-            });
-
-            return result;
+            return base.ConvertFrom(context, culture, value);
         }
-        return base.ConvertFrom(context, culture, value);
+
+        var tokens = GetStringArray(text);
+        ArgumentNullException.ThrowIfNull(tokens, "array");
+        var items = new List<T>(tokens.Length);
+        foreach (var token in tokens)
+        {
+            // 保留空字符串，只有转换结果为 null 时才略过该项。
+            var item = typeConverter.ConvertFromInvariantString(token);
+            if (item != null)
+            {
+                items.Add((T)item);
+            }
+        }
+
+        return items;
     }
 
     public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType)
     {
-        if (destinationType == typeof(string))
+        if (destinationType != typeof(string) || value == null)
         {
-            string result = string.Empty;
-            if (value != null)
-            {
-                //we don't use string.Join() because it doesn't support invariant culture
-                for (int i = 0; i < ((IList<T>)value).Count; i++)
-                {
-                    var str1 = Convert.ToString(((IList<T>)value)[i], CultureInfo.InvariantCulture);
-                    result += str1;
-                    //don't add comma after the last element
-                    if (i != ((IList<T>)value).Count - 1)
-                        result += ",";
-                }
-            }
-            return result;
+            return base.ConvertTo(context, culture, value, destinationType);
         }
 
-        return base.ConvertTo(context, culture, value, destinationType);
+        return string.Join(",", ((IList<T>)value).Select(item => Convert.ToString(item, CultureInfo.InvariantCulture)));
     }
 }
