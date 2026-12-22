@@ -15,16 +15,17 @@
   <ItemGroup>
     <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
-  <ItemGroup Condition="'$(DuUnified)' != 'true'">
+  <Import Project="../../nupkg/maintenance-source.props" Condition="'$(DuMaintenanceSource)' == 'true'" />
+  <ItemGroup Condition="'$(DuUnified)' != 'true' and '$(DuMaintenanceSource)' != 'true'">
     <PackageReference Include="Du.Abp" Version="[10.5.4]" />
     <PackageReference Include="Du.Abp.Extension" Version="[0.1.0-preview.2]" />
     <PackageReference Include="SqlSugarCore" Version="5.1.4.214" />
   </ItemGroup>
-  <ItemGroup Condition="'$(DuUnified)' == 'true'">
-    <PackageReference Include="SqlSugarCore" Version="5.1.4.216" Condition="'$(DuUnifiedMapperLine)' != 'Mit14'" />
+  <ItemGroup Condition="'$(DuUnified)' == 'true' or '$(DuMaintenanceSource)' == 'true'">
+    <PackageReference Include="SqlSugarCore" Version="5.1.4.216" Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedMapperLine)' != 'Mit14'" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
   </ItemGroup>
-  <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedMapperLine)' == 'Mit14'">
+  <ItemGroup Condition="('$(DuUnified)' == 'true' and '$(DuUnifiedMapperLine)' == 'Mit14') or '$(DuMaintenanceSource)' == 'true'">
     <!-- SqlClient 8.0.0 的加密依赖下限命中 GHSA-jhxf-6qff-p2jg。 -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
@@ -32,7 +33,7 @@
     <PackageReference Include="Npgsql" Version="11.0.0" />
     <PackageReference Include="SqlSugarCoreNoDrive" Version="5.1.4.222" />
   </ItemGroup>
-  <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedPack)' != 'true'">
+  <ItemGroup Condition="('$(DuUnified)' == 'true' or '$(DuMaintenanceSource)' == 'true') and '$(DuUnifiedPack)' != 'true'">
     <ProjectReference Include="../Abp/Abp.csproj" />
     <ProjectReference Include="../Abp.Extension/Abp.Extension.csproj" />
   </ItemGroup>

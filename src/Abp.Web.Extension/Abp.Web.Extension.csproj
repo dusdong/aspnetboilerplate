@@ -15,11 +15,12 @@
   <ItemGroup>
     <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
-  <ItemGroup Condition="'$(DuUnified)' != 'true'">
+  <Import Project="../../nupkg/maintenance-source.props" Condition="'$(DuMaintenanceSource)' == 'true'" />
+  <ItemGroup Condition="'$(DuUnified)' != 'true' and '$(DuMaintenanceSource)' != 'true'">
     <PackageReference Include="Du.Abp.AspNetCore" Version="[10.5.4]" />
     <PackageReference Include="Du.Abp.Extension" Version="[0.1.0-preview.2]" />
   </ItemGroup>
-  <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedPack)' != 'true'">
+  <ItemGroup Condition="('$(DuUnified)' == 'true' or '$(DuMaintenanceSource)' == 'true') and '$(DuUnifiedPack)' != 'true'">
     <ProjectReference Include="../Abp.AspNetCore/Abp.AspNetCore.csproj" />
     <ProjectReference Include="../Abp.Extension/Abp.Extension.csproj" />
   </ItemGroup>

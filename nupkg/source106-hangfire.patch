@@ -1,0 +1,14 @@
+diff --git a/src/Abp.OpenTelemetry/Setup.cs b/src/Abp.OpenTelemetry/Setup.cs
+index d5faa4a9b..4195a9eb0 100644
+--- a/src/Abp.OpenTelemetry/Setup.cs
++++ b/src/Abp.OpenTelemetry/Setup.cs
+@@ -64,7 +64,9 @@ namespace Abp.OpenTelemetry
+                             sql.Connection?.Database.Contains("Hangfire", StringComparison.OrdinalIgnoreCase) != true;
+                         options.EnrichWithSqlCommand = (activity, _) => activity.SetCustomProperty("abp.sql", true);
+                     })
++#if !DU_STABLE_OBSERVABILITY
+                     .AddHangfireInstrumentation(options => options.DisplayNameFunc = _ => "Hangfire")
++#endif
+                     .AddProcessor(new DiagnosticSpans())
+                     .AddOtlpExporter(options =>
+                     {

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Abp.HtmlSanitizer/Abp.HtmlSanitizer.csproj" />
+    <ProjectReference Include="../../src/Abp.HangFire.AspNetCore/Abp.HangFire.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/Abp.OpenTelemetry/Abp.OpenTelemetry.csproj" />
+    <ProjectReference Include="../../src/Abp.Serilog/Abp.Serilog.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Update="Microsoft.SourceLink.GitHub" Version="11.0.101" />
+    <PackageReference Include="Hangfire.InMemory" Version="1.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+  </ItemGroup>
+  <Target Name="CheckSource106Import" BeforeTargets="CollectPackageReferences;PrepareForBuild"
+          Condition="'$(Du106Dependencies)' != '' and '$(_Du106SourceImported)' != 'true'">
+    <Error Text="请按 nupkg/README.source106.md 显式导入 source106.targets。" />
+  </Target>
+</Project>

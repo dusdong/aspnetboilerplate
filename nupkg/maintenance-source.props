@@ -1,0 +1,14 @@
+<Project>
+  <!-- 解外扩展可直接引用同树项目，无需还原旧预览包。 -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <Target Name="ValidateMaintenanceSource" BeforeTargets="CollectPackageReferences;PrepareForBuild;GenerateNuspec">
+    <Error Condition="'$(DuUnified)' == 'true' or '$(DuUnifiedPack)' == 'true' or
+                      '$(DuUnifiedMapperLine)$(DuUnifiedPurpose)$(FrameworkExtensionLine)' != '' or
+                      '$(DuNextMajorPack)' == 'true' or '$(DuNextMajorPreflight)' == 'true' or
+                      '$(DuR3AutoMapperCandidate)' == 'true' or '$(DuR4Pack)' == 'true' or
+                      '$(GeneratePackageOnBuild)' == 'true' or '$(IsPackable)' == 'true'"
+           Text="DuMaintenanceSource 仅用于独立源码构建，不能与候选、统一或制包开关混用。" />
+  </Target>
+</Project>

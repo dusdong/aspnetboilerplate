@@ -19,13 +19,14 @@
     <None Update="README.md" Pack="true" PackagePath="/" />
     <None Include="ModuleZeroTemplate.LICENSE" Pack="true" PackagePath="/licenses/" />
   </ItemGroup>
-  <ItemGroup Condition="'$(DuUnified)' != 'true'">
+  <Import Project="../../nupkg/maintenance-source.props" Condition="'$(DuMaintenanceSource)' == 'true'" />
+  <ItemGroup Condition="'$(DuUnified)' != 'true' and '$(DuMaintenanceSource)' != 'true'">
     <PackageReference Include="Du.Abp.AspNetCore" Version="[10.5.4]" />
     <PackageReference Include="Du.Abp.EntityFrameworkCore" Version="[10.5.1]" />
     <PackageReference Include="Du.Abp.Extension" Version="[0.1.0-preview.2]" />
     <ProjectReference Include="../Abp.SqlSugar/Abp.SqlSugar.csproj" />
   </ItemGroup>
-  <ItemGroup Condition="'$(DuUnified)' == 'true' and '$(DuUnifiedPack)' != 'true'">
+  <ItemGroup Condition="('$(DuUnified)' == 'true' or '$(DuMaintenanceSource)' == 'true') and '$(DuUnifiedPack)' != 'true'">
     <ProjectReference Include="../Abp.AspNetCore/Abp.AspNetCore.csproj" />
     <ProjectReference Include="../Abp.EntityFrameworkCore/Abp.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../Abp.Extension/Abp.Extension.csproj" />

@@ -99,3 +99,11 @@ dotnet "$newSettings" read  "$scratch/old.db"
 dotnet "$newSettings" write "$scratch/new.db"
 dotnet "$oldSettings" read  "$scratch/new.db"
 ```
+
+## 后台工作者引文范围
+
+2026-12-22 核对经典仓提交 7f0e896eeba4a387948d5332bab1417f81d34ddf 和 88f14c4f8。引入时 [同步后台工作者](../src/Abp.Extension/BackgroundWorker) 的 BackgroundWorker、IBackgroundWorkerDo、IBackgroundWorkerProxy、PeriodicWorkerPxoxy、WorkerConfig 五个文件及 [AbpExtensionModule](../src/Abp.Extension/AbpExtensionModule.cs) 注册点均标注 [94pm 原文](https://www.cnblogs.com/94pm/p/6803829.html)。本次回读为 HTTP 404。
+
+这些文件随 Abp.Extension 编译。BackgroundWorker&lt;T&gt;.Start 把 DoWork 与配置交给 IBackgroundWorkerProxy，默认注册 PeriodicWorkerPxoxy，以 IntervalSeconds 驱动 AbpTimer。可选 HangfireWorkerProxy 也实现该接口并读取同一配置，但未标注该链接。异步代理另行注册。注册本身不能证明具体业务任务已经运行，也不能据接口复用认定其实现来自同一文章。
+
+保留对应注释、原有署名、[仓库许可](../LICENSE.md)及随附通知。当前能确认引文位置、引入提交和调用范围，原文内容、是否复用代码及原文许可尚无法独立确认。后续发行复核保留该限制，不以链接失效推断授权。

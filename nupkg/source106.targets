@@ -1,0 +1,47 @@
+<Project>
+  <!-- 仅供经典仓的 Mit14 源码入口使用。空选项供显式导入本文件时对照原版。 -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <_Du106SourceImported>true</_Du106SourceImported>
+  </PropertyGroup>
+  <Target Name="ValidateDu106Source" BeforeTargets="CollectPackageReferences;PrepareForBuild;GenerateNuspec">
+    <Error Condition="'$(DuUnified)' != 'true' or '$(DuUnifiedMapperLine)' != 'Mit14' or
+                      '$(DuUnifiedPack)' == 'true' or '$(DuNextMajorPack)' == 'true' or
+                      ('$(ObservabilityLine)' != '' and '$(ObservabilityLine)' != 'Source')"
+           Text="Du106Dependencies 仅支持 DuUnified=true、DuUnifiedMapperLine=Mit14 的 Source 源码入口。" />
+    <Error Condition="'$(Du106Dependencies)' != '' and '$(Du106Dependencies)' != 'Stable' and '$(Du106Dependencies)' != 'HangfirePreview'"
+           Text="Du106Dependencies 只接受 Stable 或 HangfirePreview。" />
+    <Error Condition="Exists('$(MSBuildThisFileDirectory)../.git')"
+           Text="请先导出独立的源码副本，不能在检出目录中叠加观测补丁。" />
+    <GetFileHash Files="$(MSBuildThisFileDirectory)../src/Abp.OpenTelemetry/Setup.cs" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_DuSetupHash" />
+    </GetFileHash>
+    <Error Condition="'$(Du106Dependencies)' != '' and '$(_DuSetupHash)' != 'f9be46734dc9c2fad77d967f9b271a527ddac6223a2cb5bc989ac15e282ee344'"
+           Text="观测源码不符。请在独立源码副本应用 nupkg/source106-hangfire.patch。" />
+  </Target>
+
+  <Import Project="integrations.mit14.targets" />
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Abp.OpenTelemetry'">
+    <PackageReference Remove="Abp" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/Abp/Abp.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Abp.Serilog'">
+    <PackageReference Remove="Abp.AspNetCore" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/Abp.AspNetCore/Abp.AspNetCore.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Du106Dependencies)' != ''">
+    <PackageReference Update="System.Linq.Dynamic.Core" Version="1.8.2" Condition="'$(MSBuildProjectName)' == 'Abp'" />
+    <PackageReference Update="HtmlSanitizer" Version="11.0.103" Condition="'$(MSBuildProjectName)' == 'Abp.HtmlSanitizer'" />
+  </ItemGroup>
+  <Choose>
+    <When Condition="'$(Du106Dependencies)' == 'Stable' and '$(MSBuildProjectName)' == 'Abp.OpenTelemetry'">
+      <ItemGroup>
+        <PackageReference Remove="OpenTelemetry.Instrumentation.Hangfire;Hangfire.Core" />
+      </ItemGroup>
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);DU_STABLE_OBSERVABILITY</DefineConstants>
+      </PropertyGroup>
+    </When>
+  </Choose>
+</Project>
