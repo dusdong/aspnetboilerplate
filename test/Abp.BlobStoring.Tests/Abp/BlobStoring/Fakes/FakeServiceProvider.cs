@@ -5,7 +5,7 @@ namespace Abp.BlobStoring.Tests.Abp.BlobStoring.Fakes;
 
 public class FakeServiceProvider : IServiceProvider
 {
-    private static IWindsorContainer _container;
+    private readonly IWindsorContainer _container;
 
     public FakeServiceProvider(IWindsorContainer container)
     {

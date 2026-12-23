@@ -70,6 +70,7 @@ test ! -e "$feed/Du.$name.$extension.nupkg" && cp -n "$out/$name/Du.$name.$exten
 | test 下的工程 | 还原、构建与测试参数 | 必验行为 |
 | --- | --- | --- |
 | Unified.AutoMapper.Tests | `-p:DuUnifiedFrameworkVersion="$framework"` | 6 项。配置、Castle、静态入口、更新、按键集合、SQLite 投影、有限层级及加载上下文 |
+| Unified.Worker.Tests | `-p:DuUnifiedExtensionVersion="$extension"` | 5 项。配置、宿主代理与默认注册、受保护成员、回调异常隔离和下一周期调度 |
 | Unified.Hangfire.Tests | `-p:DuUnifiedExtensionVersion="$extension"` | 7 项。同步与异步队列、Cron 和触发、重复启动、计划与锁冲突、真实进程内作业和指标 |
 | Zero.Settings.PackageConsumer | `-p:ExtensionVersion="$extension"` | SQLite 设置写入、更新与跨区域读回 |
 | FrameworkExtensions.PackageConsumer | `-p:ExtensionVersion="$extension"` | 工作单元连接、事务、超时和回滚，本地化、异常响应和日期绑定 |
@@ -106,4 +107,33 @@ dotnet "$oldSettings" read  "$scratch/new.db"
 
 这些文件随 Abp.Extension 编译。BackgroundWorker&lt;T&gt;.Start 把 DoWork 与配置交给 IBackgroundWorkerProxy，默认注册 PeriodicWorkerPxoxy，以 IntervalSeconds 驱动 AbpTimer。可选 HangfireWorkerProxy 也实现该接口并读取同一配置，但未标注该链接。异步代理另行注册。注册本身不能证明具体业务任务已经运行，也不能据接口复用认定其实现来自同一文章。
 
-保留对应注释、原有署名、[仓库许可](../LICENSE.md)及随附通知。当前能确认引文位置、引入提交和调用范围，原文内容、是否复用代码及原文许可尚无法独立确认。后续发行复核保留该限制，不以链接失效推断授权。
+旧版保留对应注释、原有署名、[仓库许可](../LICENSE.md)及随附通知。2026-12-22 的检查确认了引文位置、引入提交和调用范围。
+
+2026-12-23，独立实现完成并冻结候选实物后，主审回读原址仍为 HTTP 404。[Internet Archive 存档](https://web.archive.org/web/20171218192604/http://www.cnblogs.com/94pm/p/6803829.html)（2017-12-18 19:26:04 UTC）及其原始视图均返回 HTTP 200。文题为《Abp后台工作者类使用hangfire》，署名“产品经理是条狗”（94pm），页面标注 2017-05-04 14:32。原始视图页面 SHA-256 为 `fc74e921e8261ff43daa4a58adce47413aa4478cc6afbb1cf9bc7de26811d383`。
+
+存档中的同步工作者及 Hangfire 示例与历史引文相关。页脚有版权声明，未见明确的代码再分发许可。这些材料不足以认定历史版本逐字复用了示例或已获授权。存档未用作独立实现的输入，此次补记未回改任何包。本次决定不批准新增分发或重新许可历史引文及对应旧实现，也不允许复制旧实现入新件或用旧件替换新件。若需复用旧表达，维护者须先补齐可存档的权利链和覆盖相应用途的许可。
+
+### 同步工作者的独立实现与复验
+
+10.6 稳定候选以已签 `Du.Abp.Extension 0.2.0-preview.2` 的公开及受保护 API、黑盒行为、模块注册上下文和框架 `AbpTimer` 契约为依据，独立编写上述五个类型并明确默认注册的单例生命周期。保留六处历史引文、原署名、许可及随包通知。既有引文和原文许可疑点仍归于历史版本。实施者未阅读旧实现及文章正文。主审在新实现冻结后比对了历史源码。定时器的受保护字段、构造、赋值和启动存在相同表达，名称和签名受旧调用方约束。事件处理与故障隔离另行实现。同步和异步 Hangfire 代理均未重写。
+
+### 10.6 同步工作者的产品决定
+
+2026-12-23，产品负责人结合独立开发记录、历史比对和旧调用方回归，接受下列六份源码的剩余风险，批准按仓库 MIT 许可及原通知公开提交、纳入正式候选输入和开展离线制备验证。范围以 `src/Abp.Extension/` 下的相对路径和文件原始字节摘要共同限定。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `AbpExtensionModule.cs` | `492d7775c9e2f1a784ed3d7542acabecdbead27c03b4cef537985deb7150b8ca` |
+| `BackgroundWorker/BackgroundWorker.cs` | `cda9c3ef37050630d8e14fee5090e38965fa40e66c24d869ab3b430656249227` |
+| `BackgroundWorker/IBackgroundWorkerDo.cs` | `e6aac9ee5901838ded1b7d761b59b6ece8bbb237f628b067b92eda4742afd3a2` |
+| `BackgroundWorker/IBackgroundWorkerProxy.cs` | `6383b8d5475378b832cec90b5b8f71b132380efca58ba77fbb236b3e4db6c894` |
+| `BackgroundWorker/PeriodicWorkerPxoxy.cs` | `66a4ad975713c861b78993065418930102aef6c636f3daf195bfce0f98b7143f` |
+| `BackgroundWorker/WorkerConfig.cs` | `4c3a7438dfe93646bfd1a91de70e70df53bdf5fee538793732461604ce6f4e6e` |
+
+此决定不代表原作者授权或法律意见，不放行正式发行。代码相似行数和测试结果均不能证明权属。保留历史引文、Volosoft 与扩展署名、第三方通知及许可正文。签发前，维护者须复核 Git 来源、独立留存的摘要、完整通知及随包用语。发现新来源争议、实质相似证据、旧实现回流或任何输入及通知变化时，立即停止沿用本决定并重新审查。
+
+### 同步工作者的兼容行为与复验
+
+- 原有调用方可继续派生 `BackgroundWorker<T>`，保留 `PeriodicWorkerPxoxy` 拼写。启动只转交当前工作方法、泛型类型和配置，不改变工作者的 `IsRunning`。宿主在模块初始化前注册的同步代理优先。
+- 周期代理按 `IntervalSeconds` 设置毫秒周期。立即执行取决于传入的 `AbpTimer.RunOnStart`，默认关闭。受保护的 `DoWork()` 直接调用时保留原异常，定时事件边界记录失败并让后续订阅者及下一周期继续运行。Hangfire 使用自身的 `TriggerOnStartup`、Cron 和队列，默认队列为 `default`。
+- 源码回归在上文独立源码副本中运行 `dotnet test test/Unified.Worker.Tests -c Release "${common[@]}" --logger trx`。按上表从空缓存分别测试签后对照包和待验实包，保留两组独立输出及 TRX。用严格 ApiCompat 核参数名和可见成员，比较真实加载的程序集摘要。再复制候选测试输出到新目录，只将测试程序集换成按旧包编译且摘要不变的版本，分别执行 `dotnet vstest Unified.Worker.Tests.dll --logger:trx` 与 `dotnet vstest Unified.Hangfire.Tests.dll --logger:trx`。旧图、新图重编和不重编换图均须通过。

@@ -1,7 +1,6 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.Threading.Tasks;
 using Abp.BackgroundJobs;
-using Abp.Timing;
-using NSubstitute;
 using Shouldly;
 using Xunit;
 
@@ -23,7 +22,8 @@ namespace Abp.Tests.BackgroundJobs
             {
                 JobType = "TestType",
                 JobArgs = "{}",
-                NextTryTime = Clock.Now.AddMinutes(-1) // to be sure NextTryTime will not be same when _store.InsertAsync and _store.GetWaitingJobsAsync are executed.
+                // 并行测试可能在插入和查询之间切换本地时间与 UTC，固定过去的日期确保作业已到期。
+                NextTryTime = new DateTime(2000, 1, 1)
             };
             
             await _store.InsertAsync(jobInfo);
@@ -36,6 +36,19 @@ namespace Abp.Tests.BackgroundJobs
 
             await _store.DeleteAsync(jobInfo);
             (await _store.GetWaitingJobsAsync(BackgroundJobConfiguration.DefaultMaxWaitingJobToProcessPerPeriod)).Count.ShouldBe(0);
+        }
+
+        [Fact]
+        public async Task GetWaitingJobsAsync_Should_Exclude_Future_Jobs()
+        {
+            await _store.InsertAsync(new BackgroundJobInfo
+            {
+                JobType = "TestType",
+                JobArgs = "{}",
+                NextTryTime = new DateTime(2100, 1, 1)
+            });
+
+            (await _store.GetWaitingJobsAsync(BackgroundJobConfiguration.DefaultMaxWaitingJobToProcessPerPeriod)).ShouldBeEmpty();
         }
     }
 }

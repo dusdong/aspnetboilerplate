@@ -34,9 +34,9 @@ public class AbpExtensionModule : AbpModule
 
         IocManager.RegisterAssemblyByConvention(Assembly.GetExecutingAssembly());
 
-        //注册后台任务轮询调度
-        //http://www.cnblogs.com/94pm/p/6803829.html
-        IocManager.RegisterIfNot<IBackgroundWorkerProxy, PeriodicWorkerPxoxy>();
+        // 历史引文（7f0e896ee）：94pm，http://www.cnblogs.com/94pm/p/6803829.html
+        // 仅在宿主未选择同步调度代理时提供默认单例。
+        IocManager.RegisterIfNot<IBackgroundWorkerProxy, PeriodicWorkerPxoxy>(DependencyLifeStyle.Singleton);
 
         // 注册异步后台工作者代理
         IocManager.Register<IAsyncBackgroundWorkerProxy, AsyncBackgroundWorkerProxy>(DependencyLifeStyle.Singleton);
