@@ -12,12 +12,12 @@
     <Error Condition="'$(Du106Dependencies)' != '' and '$(Du106Dependencies)' != 'Stable' and '$(Du106Dependencies)' != 'HangfirePreview'"
            Text="Du106Dependencies 只接受 Stable 或 HangfirePreview。" />
     <Error Condition="Exists('$(MSBuildThisFileDirectory)../.git')"
-           Text="请先导出独立的源码副本，不能在检出目录中叠加观测补丁。" />
+           Text="请先导出独立的源码副本，不能在检出目录中运行此验证。" />
     <GetFileHash Files="$(MSBuildThisFileDirectory)../src/Abp.OpenTelemetry/Setup.cs" Algorithm="SHA256">
       <Output TaskParameter="Hash" PropertyName="_DuSetupHash" />
     </GetFileHash>
     <Error Condition="'$(Du106Dependencies)' != '' and '$(_DuSetupHash)' != 'f9be46734dc9c2fad77d967f9b271a527ddac6223a2cb5bc989ac15e282ee344'"
-           Text="观测源码不符。请在独立源码副本应用 nupkg/source106-hangfire.patch。" />
+           Text="观测源码摘要不符。请从同一提交重新导出完整源码，不要重复应用历史补丁。" />
   </Target>
 
   <Import Project="integrations.mit14.targets" />

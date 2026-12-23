@@ -64,7 +64,9 @@ namespace Abp.OpenTelemetry
                             sql.Connection?.Database.Contains("Hangfire", StringComparison.OrdinalIgnoreCase) != true;
                         options.EnrichWithSqlCommand = (activity, _) => activity.SetCustomProperty("abp.sql", true);
                     })
+#if !DU_STABLE_OBSERVABILITY
                     .AddHangfireInstrumentation(options => options.DisplayNameFunc = _ => "Hangfire")
+#endif
                     .AddProcessor(new DiagnosticSpans())
                     .AddOtlpExporter(options =>
                     {
