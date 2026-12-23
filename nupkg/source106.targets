@@ -9,8 +9,8 @@
                       '$(DuUnifiedPack)' == 'true' or '$(DuNextMajorPack)' == 'true' or
                       ('$(ObservabilityLine)' != '' and '$(ObservabilityLine)' != 'Source')"
            Text="Du106Dependencies 仅支持 DuUnified=true、DuUnifiedMapperLine=Mit14 的 Source 源码入口。" />
-    <Error Condition="'$(Du106Dependencies)' != '' and '$(Du106Dependencies)' != 'Stable' and '$(Du106Dependencies)' != 'HangfirePreview'"
-           Text="Du106Dependencies 只接受 Stable 或 HangfirePreview。" />
+    <Error Condition="'$(Du106Dependencies)' != '' and '$(Du106Dependencies)' != 'Stable'"
+           Text="Du106Dependencies 只接受 Stable。" />
     <Error Condition="Exists('$(MSBuildThisFileDirectory)../.git')"
            Text="请先导出独立的源码副本，不能在检出目录中运行此验证。" />
     <GetFileHash Files="$(MSBuildThisFileDirectory)../src/Abp.OpenTelemetry/Setup.cs" Algorithm="SHA256">
@@ -34,14 +34,4 @@
     <PackageReference Update="System.Linq.Dynamic.Core" Version="1.8.2" Condition="'$(MSBuildProjectName)' == 'Abp'" />
     <PackageReference Update="HtmlSanitizer" Version="11.0.103" Condition="'$(MSBuildProjectName)' == 'Abp.HtmlSanitizer'" />
   </ItemGroup>
-  <Choose>
-    <When Condition="'$(Du106Dependencies)' == 'Stable' and '$(MSBuildProjectName)' == 'Abp.OpenTelemetry'">
-      <ItemGroup>
-        <PackageReference Remove="OpenTelemetry.Instrumentation.Hangfire;Hangfire.Core" />
-      </ItemGroup>
-      <PropertyGroup>
-        <DefineConstants>$(DefineConstants);DU_STABLE_OBSERVABILITY</DefineConstants>
-      </PropertyGroup>
-    </When>
-  </Choose>
 </Project>

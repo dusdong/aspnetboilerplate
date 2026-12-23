@@ -22,7 +22,7 @@ def require(ok, detail):
         raise ValueError(detail)
 
 
-def run(dll, preview, enabled):
+def run(dll, enabled):
     with ThreadingHTTPServer(('127.0.0.1', 0), Receiver) as receiver, tempfile.TemporaryDirectory() as tmp:
         receiver.signals = []
         thread = threading.Thread(target=receiver.serve_forever)
@@ -47,7 +47,7 @@ def run(dll, preview, enabled):
             signals[path] += data
         # OTLP Span.name 是第 5 个字段，检查完整名称以排除 instrumentation scope。
         traces = signals['/v1/traces']
-        require(traces.count(b'\x2a\x08Hangfire') == int(preview), 'Hangfire 作业跨度')
+        require(traces.count(b'\x2a\x08Hangfire') == 1, 'Hangfire 作业跨度')
         require(traces.count(b'\x2a\x0bApplication') == 1, '应用跨度')
         # LogRecord.body 只计正文，属性 EventName 也含同名标记。
         require(signals['/v1/logs'].count(b'\x2a\x0c\x0a\x0aLocalEvent') == 1, '远端日志')
@@ -56,18 +56,17 @@ def run(dll, preview, enabled):
 
 if __name__ == '__main__':
     mode, directory = sys.argv[1:]
-    require(mode in ('Stable', 'Original', 'HangfirePreview'), '未知模式')
+    require(mode in ('Stable', 'Original'), '未知模式')
     root = Path(directory)
     output = root / 'bin/Source106.Tests/release'
-    preview = mode != 'Stable'
     for graph in [root / 'obj/Source106.Tests/project.assets.json', output / 'Source106.Tests.deps.json']:
         packages = json.loads(graph.read_text())['libraries']
-        require(('OpenTelemetry.Instrumentation.Hangfire/1.22.0-beta.1' in packages) == preview, graph)
-        require(preview or not any('-beta' in name.lower() for name in packages), graph)
+        require('OpenTelemetry.Instrumentation.Hangfire/1.22.0-beta.1' in packages, graph)
+        require('Hangfire.Core/1.8.25' in packages, graph)
         versions = ('1.8.1', '11.0.90', '1.11.1', '1.6.0') if mode == 'Original' else ('1.8.2', '11.0.103', '1.11.3', '1.6.1')
         for name, version in zip(('System.Linq.Dynamic.Core', 'HtmlSanitizer', 'AngleSharp', 'AngleSharp.Css'), versions):
             require(f'{name}/{version}' in packages, f'{graph} {name} {version}')
-    require((output / 'OpenTelemetry.Instrumentation.Hangfire.dll').exists() == preview, '残留或缺少插桩文件')
+    require((output / 'OpenTelemetry.Instrumentation.Hangfire.dll').is_file(), '缺少插桩文件')
     for enabled in (False, True):
-        run(output / 'Source106.Tests.dll', preview, enabled)
+        run(output / 'Source106.Tests.dll', enabled)
     print(mode, '图、导出关闭、三信号与后台作业通过')

@@ -5,19 +5,18 @@
 | 选项 | 查询 / 清洗 | 作业追踪 |
 | --- | --- | --- |
 | 不传 Du106Dependencies，显式导入上述文件 | 1.8.1 / 11.0.90 | 原 Mit14 自动插桩 |
-| Stable | 1.8.2 / 11.0.103 | 不引入 Hangfire 插桩或其专用依赖。独立作业模块仍引入 Hangfire.Core，作业可执行，无自动作业跨度 |
-| HangfirePreview | 1.8.2 / 11.0.103 | 选择 OpenTelemetry.Instrumentation.Hangfire 1.22.0-beta.1 和 Hangfire.Core 1.8.25，保留自动作业跨度 |
+| Stable | 1.8.2 / 11.0.103 | 沿用 OpenTelemetry.Instrumentation.Hangfire 1.22.0-beta.1 和 Hangfire.Core 1.8.25，保留自动作业跨度 |
 
-依赖自动作业追踪的宿主继续沿用原入口，或先在隔离环境验证 HangfirePreview。不要把已有的预览包当作 Stable。两条新路径均随 HtmlSanitizer 提升 AngleSharp 和 AngleSharp.Css 的传递下限至 1.11.3、1.6.1，无额外直接锁。若要回退，改用同一提交的干净导出和新输出目录，移除选项并重新还原。历史批按原提交、工具及版本复验。
+原 HangfirePreview 使用者改传 Stable。随 HtmlSanitizer 提升 AngleSharp 和 AngleSharp.Css 的传递下限至 1.11.3、1.6.1，无额外直接锁。若要回退，改用同一提交的干净导出和新输出目录，移除选项并重新还原。历史批按原提交、工具及版本复验。
 
 ## 独立复跑
 
-在无 .git、bin、obj 的经典仓完整导出根执行。用独立 HOME、临时目录和 NuGet 缓存，指定仅含 nuget.org 的 NuGet.Config 绝对路径和新的绝对输出目录。三种模式分别使用同一提交的独立导出。以下示例使用 Bash。
+在无 .git、bin、obj 的经典仓完整导出根执行。用独立 HOME、临时目录和 NuGet 缓存，指定仅含 nuget.org 的 NuGet.Config 绝对路径和新的绝对输出目录。两种模式分别使用同一提交的独立导出。以下示例使用 Bash。
 
 ```bash
 set -eu
 test ! -e .git
-mode=Stable  # Original、Stable 或 HangfirePreview
+mode=Stable  # Original 或 Stable
 args=(-p:DuUnified=true -p:DuUnifiedMapperLine=Mit14
       "-p:CustomAfterMicrosoftCommonTargets=$PWD/nupkg/source106.targets"
       "-p:RestoreConfigFile=$config" -p:NuGetAuditMode=all)
@@ -33,6 +32,6 @@ for modules in OpenTelemetry Serilog Both; do
 done
 ```
 
-新选项须显式导入上述目标，入口校验 [Setup.cs](../src/Abp.OpenTelemetry/Setup.cs) 的源码摘要。源码已包含条件编译，仅 Stable 定义 `DU_STABLE_OBSERVABILITY` 并关闭 Hangfire 自动插桩。[原补丁](source106-hangfire.patch) 仅供历史批次复验，当前导出不得重复应用。
+新选项须显式导入上述目标，入口校验 [Setup.cs](../src/Abp.OpenTelemetry/Setup.cs) 的源码摘要。两种模式均保留默认的 Hangfire 自动插桩。[原补丁](source106-hangfire.patch) 仅供历史批次复验，当前导出不得重复应用。
 
-组合验证运行框架 CRUD 排序、分页、真实 EF Core SQL Server 翻译（不连接数据库）、HTML 清洗、内存作业及回环 OTLP/HTTP 接收。分别检查三信号与关闭时本地日志。单装测试需另核 assets 与 deps，确认没有另一观测模块，Stable 无 beta 及残留插桩。不同模式不要共享输出。
+组合验证运行框架 CRUD 排序、分页、真实 EF Core SQL Server 翻译（不连接数据库）、HTML 清洗、内存作业及回环 OTLP/HTTP 接收。分别检查三信号与关闭时本地日志。单装测试需另核 assets 与 deps，确认没有另一观测模块，组合测试核对单次自动作业跨度和参数隔离。不同模式不要共享输出。
